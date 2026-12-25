@@ -1,9 +1,10 @@
 
 import secrets
-import smtplib
-import ssl
+import os
+import html
+import resend
+
 from datetime import datetime, timedelta, timezone
-from email.message import EmailMessage
 
 from flask import Blueprint, current_app, jsonify, request
 from flask_jwt_extended import (
@@ -23,79 +24,61 @@ auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
 def _get_current_user() -> User | None:
     user_id = get_jwt_identity()
+
     if user_id is None:
         return None
+
     return db.session.get(User, int(user_id))
 
 
 def _send_reset_email(recipient, name, reset_link, ttl_minutes):
-    """Send password reset email using SMTP with a connection timeout."""
+    """Send password reset email using Resend API."""
 
-    mail_server = current_app.config.get("MAIL_SERVER", "smtp.gmail.com")
-    mail_port = int(current_app.config.get("MAIL_PORT", 587))
-    mail_username = current_app.config.get("MAIL_USERNAME")
-    mail_password = current_app.config.get("MAIL_PASSWORD")
-    mail_sender = (
-        current_app.config.get("MAIL_DEFAULT_SENDER") or mail_username
+    api_key = os.getenv("RESEND_API_KEY")
+    email_from = os.getenv("EMAIL_FROM")
+
+    if not api_key or not email_from:
+        raise ValueError("Resend email configuration is incomplete.")
+
+    resend.api_key = api_key
+
+    safe_name = html.escape(name)
+    safe_link = html.escape(reset_link, quote=True)
+
+    params = {
+        "from": email_from,
+        "to": [recipient],
+        "subject": "Password Reset - AI Code Review Assistant",
+        "html": f"""
+            <h2>Hello {safe_name},</h2>
+            <p>We received a request to reset your password
+            for AI Code Review Assistant.</p>
+            <p>Click the link below to create a new password:</p>
+            <p><a href="{safe_link}">Reset Your Password</a></p>
+            <p>This link expires in {ttl_minutes} minutes.</p>
+            <p>If you did not request a password reset,
+            please ignore this email.</p>
+            <p>Regards,<br>AI Code Review Assistant Team</p>
+        """,
+        "text": (
+            f"Hello {name},\n\n"
+            f"Reset your password using this link:\n{reset_link}\n\n"
+            f"This link expires in {ttl_minutes} minutes."
+        ),
+    }
+
+    result = resend.Emails.send(params)
+
+    current_app.logger.info(
+        "Password reset email sent successfully. Email ID: %s",
+        result["id"],
     )
-
-    if not mail_username or not mail_password or not mail_sender:
-        raise ValueError("SMTP email configuration is incomplete.")
-
-    message = EmailMessage()
-    message["Subject"] = "Password Reset - AI Code Review Assistant"
-    message["From"] = mail_sender
-    message["To"] = recipient
-
-    message.set_content(f"""
-Hello {name},
-
-We received a request to reset your password for AI Code Review Assistant.
-
-Click the link below to create a new password:
-
-{reset_link}
-
-This link expires in {ttl_minutes} minutes.
-
-If you did not request a password reset, please ignore this email.
-
-Regards,
-AI Code Review Assistant Team
-""".strip())
-
-    use_ssl = current_app.config.get("MAIL_USE_SSL", False)
-    use_tls = current_app.config.get("MAIL_USE_TLS", True)
-
-    if use_ssl:
-        with smtplib.SMTP_SSL(
-            mail_server,
-            mail_port,
-            timeout=15,
-            context=ssl.create_default_context(),
-        ) as server:
-            server.login(mail_username, mail_password)
-            server.send_message(message)
-
-    else:
-        with smtplib.SMTP(
-            mail_server,
-            mail_port,
-            timeout=15,
-        ) as server:
-            server.ehlo()
-
-            if use_tls:
-                server.starttls(context=ssl.create_default_context())
-                server.ehlo()
-
-            server.login(mail_username, mail_password)
-            server.send_message(message)
 
 
 @auth_bp.post("/register")
 def register():
     data = request.get_json(silent=True) or {}
+
     name = (data.get("name") or "").strip()
     email = (data.get("email") or "").strip().lower()
     password = data.get("password") or ""
@@ -107,6 +90,7 @@ def register():
         return jsonify({"error": "Please provide a valid email address."}), 400
 
     pw_error = validate_password(password)
+
     if pw_error:
         return jsonify({"error": pw_error}), 400
 
@@ -115,6 +99,7 @@ def register():
 
     user = User(name=name, email=email)
     user.set_password(password)
+
     db.session.add(user)
     db.session.commit()
 
@@ -133,6 +118,7 @@ def register():
 @auth_bp.post("/login")
 def login():
     data = request.get_json(silent=True) or {}
+
     email = (data.get("email") or "").strip().lower()
     password = data.get("password") or ""
 
@@ -237,6 +223,7 @@ def update_profile():
 @auth_bp.post("/forgot-password")
 def forgot_password():
     data = request.get_json(silent=True) or {}
+
     email = (data.get("email") or "").strip().lower()
 
     if not is_valid_email(email):
@@ -261,11 +248,13 @@ def forgot_password():
     user.reset_token_expires_at = datetime.now(timezone.utc) + timedelta(
         minutes=ttl_minutes
     )
+
     db.session.commit()
 
     if current_app.config.get("IS_DEVELOPMENT"):
         response_payload["reset_token"] = token
         response_payload["expires_in_minutes"] = ttl_minutes
+
         return jsonify(response_payload)
 
     try:
@@ -296,6 +285,7 @@ def forgot_password():
 
         user.reset_token = None
         user.reset_token_expires_at = None
+
         db.session.commit()
 
     return jsonify(response_payload)
@@ -329,6 +319,7 @@ def reset_password():
     if datetime.now(timezone.utc) > expires_at:
         user.reset_token = None
         user.reset_token_expires_at = None
+
         db.session.commit()
 
         return jsonify({
@@ -336,8 +327,10 @@ def reset_password():
         }), 400
 
     user.set_password(new_password)
+
     user.reset_token = None
     user.reset_token_expires_at = None
+
     db.session.commit()
 
     return jsonify({
