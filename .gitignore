@@ -1,0 +1,49 @@
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtual environments
+backend/.venv/
+venv/
+.venv/
+env/
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+backend/.env
+frontend/.env
+frontend/.env.local
+
+# Local database & generated artifacts
+*.db
+*.sqlite
+*.sqlite3
+backend/instance/
+
+# Uploaded files
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Generated reports
+backend/reports/*
+!backend/reports/.gitkeep
+backend/*.pdf
+backend/reports/*.pdf
+
+# Node / React frontend
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+npm-debug.log*
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

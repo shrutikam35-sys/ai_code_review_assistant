@@ -1,0 +1,253 @@
+
+import ast
+import tempfile
+from pathlib import Path
+
+from flask_jwt_extended import get_jwt_identity
+
+from extensions import db
+from models.project import Project
+from models.review import Review
+from models.review_finding import ReviewFinding
+
+from services.pylint_service import analyze_python_code
+from services.bandit_service import analyze_security
+from services.radon_service import analyze_complexity
+from services.ai_service import review_code_with_ai
+from services.documentation_service import generate_documentation
+
+
+PYTHON_EXTENSION = ".py"
+
+
+def _get_severity(value):
+    severity = str(value or "info").lower()
+
+    if severity in {"critical", "high", "medium", "low", "info"}:
+        return severity
+
+    return "info"
+
+
+def calculate_code_metrics(code, extension):
+    """Calculate basic source code metrics."""
+
+    lines = code.splitlines()
+    total_loc = len(lines)
+
+    num_functions = 0
+    num_classes = 0
+    avg_function_length = 0.0
+
+    if extension == PYTHON_EXTENSION:
+        try:
+            tree = ast.parse(code)
+
+            functions = [
+                node for node in ast.walk(tree)
+                if isinstance(
+                    node,
+                    (ast.FunctionDef, ast.AsyncFunctionDef)
+                )
+            ]
+
+            classes = [
+                node for node in ast.walk(tree)
+                if isinstance(node, ast.ClassDef)
+            ]
+
+            num_functions = len(functions)
+            num_classes = len(classes)
+
+            function_lengths = [
+                node.end_lineno - node.lineno + 1
+                for node in functions
+                if node.end_lineno is not None
+            ]
+
+            if function_lengths:
+                avg_function_length = (
+                    sum(function_lengths) / len(function_lengths)
+                )
+
+        except SyntaxError:
+            pass
+
+    return {
+        "total_loc": total_loc,
+        "num_functions": num_functions,
+        "num_classes": num_classes,
+        "avg_function_length": avg_function_length
+    }
+
+
+def run_code_review(code, filename="submitted_code.py", save_to_database=True):
+    """Run code analysis, generate AI review and documentation,
+    and optionally save results in the database.
+    """
+
+    if not isinstance(code, str) or not code.strip():
+        raise ValueError("Please provide valid source code.")
+
+    if len(code) > 30000:
+        raise ValueError("Source code is too large for review.")
+
+    extension = Path(filename).suffix.lower()
+
+    if not extension:
+        raise ValueError("Filename must have a file extension.")
+
+    pylint_results = {}
+    bandit_results = {}
+    radon_results = {}
+
+    code_metrics = calculate_code_metrics(code, extension)
+
+    if extension == PYTHON_EXTENSION:
+        with tempfile.TemporaryDirectory(
+            prefix="ai_code_review_"
+        ) as temp_dir:
+
+            temp_file = Path(temp_dir) / "submitted_code.py"
+            temp_file.write_text(code, encoding="utf-8")
+
+            pylint_results = analyze_python_code(temp_file)
+            bandit_results = analyze_security(temp_file)
+            radon_results = analyze_complexity(temp_file)
+
+    ai_results = review_code_with_ai(
+        code=code,
+        pylint_results=pylint_results,
+        bandit_results=bandit_results,
+        radon_results=radon_results
+    )
+
+    documentation = generate_documentation(
+        code=code,
+        filename=filename
+    )
+
+    result = {
+        "filename": filename,
+        "static_analysis": {
+            "pylint": pylint_results,
+            "bandit": bandit_results,
+            "radon": radon_results
+        },
+        "code_metrics": code_metrics,
+        "ai_review": ai_results,
+        "documentation": documentation,
+        "status": "completed"
+    }
+
+    if save_to_database:
+        user_id = get_jwt_identity()
+
+        if user_id is None:
+            raise ValueError("Please log in before saving a review.")
+
+        project = Project(
+            user_id=int(user_id),
+            project_name=filename,
+            upload_type="snippet",
+            language=extension.lstrip(".")
+        )
+
+        db.session.add(project)
+        db.session.flush()
+
+        pylint_score = pylint_results.get("score")
+        complexity_blocks = radon_results.get("complexity", [])
+        maintainability_blocks = radon_results.get("maintainability", [])
+
+        average_complexity = (
+            sum(item.get("complexity", 0) for item in complexity_blocks)
+            / len(complexity_blocks)
+            if complexity_blocks else 0
+        )
+
+        average_maintainability = (
+            sum(item.get("mi", 0) for item in maintainability_blocks)
+            / len(maintainability_blocks)
+            if maintainability_blocks else 0
+        )
+
+        review = Review(
+            project_id=project.id,
+            status="completed",
+            review_score=ai_results.get("quality_rating"),
+            summary=ai_results.get("overall_summary"),
+            pylint_score=pylint_score,
+            maintainability_index=average_maintainability,
+            cyclomatic_complexity=average_complexity,
+            total_loc=code_metrics["total_loc"],
+            num_functions=code_metrics["num_functions"],
+            num_classes=code_metrics["num_classes"],
+            avg_function_length=code_metrics["avg_function_length"],
+            static_report_json={
+                "static_analysis": result["static_analysis"],
+                "code_metrics": code_metrics,
+                "ai_review": ai_results
+            },
+            documentation_json=documentation
+        )
+
+        db.session.add(review)
+        db.session.flush()
+
+        findings = []
+
+        for issue in ai_results.get("issues", []):
+            findings.append(
+                ReviewFinding(
+                    review_id=review.id,
+                    source="ai",
+                    category="best_practice",
+                    severity=_get_severity(issue.get("severity")),
+                    issue=str(issue.get("title", "AI detected issue"))[:300],
+                    explanation=issue.get("description", ""),
+                    suggestion=issue.get("suggestion", ""),
+                    file_name=filename,
+                    line_number=issue.get("line", 0)
+                )
+            )
+
+        for issue in pylint_results.get("issues", []):
+            findings.append(
+                ReviewFinding(
+                    review_id=review.id,
+                    source="pylint",
+                    category="style",
+                    severity="low",
+                    issue=str(issue.get("symbol") or "Pylint issue")[:300],
+                    explanation=issue.get("message", ""),
+                    suggestion="Review and correct this Pylint warning.",
+                    file_name=filename,
+                    line_number=issue.get("line", 0)
+                )
+            )
+
+        for issue in bandit_results.get("issues", []):
+            findings.append(
+                ReviewFinding(
+                    review_id=review.id,
+                    source="bandit",
+                    category="security",
+                    severity=_get_severity(issue.get("severity")),
+                    issue=str(issue.get("test_id") or "Security issue")[:300],
+                    explanation=issue.get("message", ""),
+                    suggestion="Review this security finding and apply a safe fix.",
+                    file_name=filename,
+                    line_number=issue.get("line", 0)
+                )
+            )
+
+        if findings:
+            db.session.add_all(findings)
+
+        db.session.commit()
+
+        result["project_id"] = project.id
+        result["review_id"] = review.id
+
+    return result
