@@ -1,5 +1,5 @@
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify, request, current_app
 from flask_jwt_extended import jwt_required
 
 from services.pipeline_service import run_code_review
@@ -36,6 +36,7 @@ def create_review():
         return jsonify({"error": str(error)}), 400
 
     except Exception:
-        return jsonify({
-            "error": "Unable to complete code review. Please try again."
-        }), 500
+    current_app.logger.exception("Code review failed")
+    return jsonify({
+        "error": "Unable to complete code review. Please try again."
+    }), 500
