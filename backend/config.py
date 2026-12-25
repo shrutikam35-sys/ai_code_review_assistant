@@ -2,6 +2,7 @@
 import os
 from datetime import timedelta
 from pathlib import Path
+
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -9,15 +10,21 @@ load_dotenv(BASE_DIR / ".env")
 
 
 def _normalize_database_url(url: str) -> str:
-    """Convert legacy postgres:// URLs to SQLAlchemy-compatible postgresql://."""
+    """Convert legacy postgres:// URLs to SQLAlchemy-compatible URLs."""
     if url and url.startswith("postgres://"):
         return url.replace("postgres://", "postgresql://", 1)
     return url
 
 
 class Config:
-    """Base configuration shared across environments."""
+    """Application configuration for development and production."""
 
+    # Environment
+    IS_DEVELOPMENT = (
+        os.getenv("FLASK_ENV", "production").lower() == "development"
+    )
+
+    # Security
     SECRET_KEY = os.getenv("SECRET_KEY")
     JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY")
 
@@ -31,8 +38,13 @@ class Config:
         hours=int(os.getenv("JWT_ACCESS_TOKEN_EXPIRES_HOURS", "24"))
     )
 
-    # Database configuration
+    # Database
     _raw_db_url = os.getenv("DATABASE_URL", "").strip()
+
+    if not _raw_db_url and not IS_DEVELOPMENT:
+        raise RuntimeError(
+            "DATABASE_URL must be configured in production."
+        )
 
     SQLALCHEMY_DATABASE_URI = (
         _normalize_database_url(_raw_db_url)
@@ -41,11 +53,14 @@ class Config:
     )
 
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
 
     # CORS
-    FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
+    FRONTEND_URL = os.getenv(
+        "FRONTEND_URL", "http://localhost:5173"
+    )
 
-    # File upload settings
+    # File uploads and reports
     UPLOAD_FOLDER = str(BASE_DIR / "uploads")
     REPORT_FOLDER = str(BASE_DIR / "reports")
 
@@ -53,7 +68,9 @@ class Config:
         int(os.getenv("MAX_CONTENT_LENGTH_MB", "10")) * 1024 * 1024
     )
 
-    MAX_FILES_PER_UPLOAD = int(os.getenv("MAX_FILES_PER_UPLOAD", "20"))
+    MAX_FILES_PER_UPLOAD = int(
+        os.getenv("MAX_FILES_PER_UPLOAD", "20")
+    )
 
     ALLOWED_EXTENSIONS = {"py", "js", "jsx", "ts", "tsx"}
 
@@ -80,12 +97,7 @@ class Config:
     # GitHub API
     GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "").strip() or None
 
-    # Password reset token TTL
+    # Password reset
     RESET_TOKEN_EXPIRES_MINUTES = int(
         os.getenv("RESET_TOKEN_EXPIRES_MINUTES", "30")
-    )
-
-    # Development mode
-    IS_DEVELOPMENT = (
-        os.getenv("FLASK_ENV", "development").lower() == "development"
     )
