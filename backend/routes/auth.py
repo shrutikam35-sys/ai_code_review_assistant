@@ -1,10 +1,17 @@
+
 import secrets
 from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, current_app, jsonify, request
-from flask_jwt_extended import create_access_token, get_jwt, get_jwt_identity, jwt_required
+from flask_jwt_extended import (
+    create_access_token,
+    get_jwt,
+    get_jwt_identity,
+    jwt_required,
+)
+from flask_mail import Message
 
-from extensions import db
+from extensions import db, mail
 from models.token_blocklist import TokenBlocklist
 from models.user import User
 from utils.validators import is_valid_email, validate_password
@@ -149,24 +156,77 @@ def forgot_password():
         return jsonify({"error": "Please provide a valid email address."}), 400
 
     user = User.query.filter_by(email=email).first()
+
     response_payload = {
-        "message": "If an account exists for that email, a password reset token has been generated."
+        "message": "If an account exists for that email, a password reset link has been sent."
     }
 
     if user:
         token = secrets.token_urlsafe(32)
-        ttl_minutes = current_app.config.get("RESET_TOKEN_EXPIRES_MINUTES", 30)
+
+        ttl_minutes = current_app.config.get(
+            "RESET_TOKEN_EXPIRES_MINUTES", 30
+        )
+
         user.reset_token = token
         user.reset_token_expires_at = datetime.now(timezone.utc) + timedelta(
             minutes=ttl_minutes
         )
         db.session.commit()
 
-        # In development mode, return the token so you can test without SMTP.
-        # In production, send this token via Flask-Mail / email provider instead.
         if current_app.config.get("IS_DEVELOPMENT"):
             response_payload["reset_token"] = token
             response_payload["expires_in_minutes"] = ttl_minutes
+            return jsonify(response_payload)
+
+        try:
+            frontend_url = (
+                current_app.config["FRONTEND_URL"]
+                .split(",")[0]
+                .strip()
+                .rstrip("/")
+            )
+
+            reset_link = (
+                f"{frontend_url}/reset-password?token={token}"
+            )
+
+            message = Message(
+                subject="Password Reset - AI Code Review Assistant",
+                recipients=[user.email],
+                sender=current_app.config.get("MAIL_DEFAULT_SENDER"),
+                body=f"""
+Hello {user.name},
+
+We received a request to reset your password for AI Code Review Assistant.
+
+Click the link below to create a new password:
+
+{reset_link}
+
+This link expires in {ttl_minutes} minutes.
+
+If you did not request a password reset, please ignore this email.
+
+Regards,
+AI Code Review Assistant Team
+                """.strip(),
+            )
+
+            mail.send(message)
+
+            current_app.logger.info(
+                "Password reset email sent successfully."
+            )
+
+        except Exception:
+            current_app.logger.exception(
+                "Failed to send password reset email."
+            )
+
+            user.reset_token = None
+            user.reset_token_expires_at = None
+            db.session.commit()
 
     return jsonify(response_payload)
 
@@ -196,11 +256,15 @@ def reset_password():
         user.reset_token = None
         user.reset_token_expires_at = None
         db.session.commit()
-        return jsonify({"error": "Reset token has expired. Please request a new one."}), 400
+        return jsonify(
+            {"error": "Reset token has expired. Please request a new one."}
+        ), 400
 
     user.set_password(new_password)
     user.reset_token = None
     user.reset_token_expires_at = None
     db.session.commit()
 
-    return jsonify({"message": "Password has been reset successfully. You can now log in."})
+    return jsonify(
+        {"message": "Password has been reset successfully. You can now log in."}
+    )

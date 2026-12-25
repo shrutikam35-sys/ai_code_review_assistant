@@ -4,7 +4,7 @@ from flask import Flask, jsonify
 from werkzeug.exceptions import HTTPException
 
 from config import Config
-from extensions import bcrypt, cors, db, jwt
+from extensions import bcrypt, cors, db, jwt, mail
 import models  # noqa: F401 - ensures SQLAlchemy registers all tables
 from models.token_blocklist import TokenBlocklist
 from routes.auth import auth_bp
@@ -27,6 +27,7 @@ def create_app(config_class=Config) -> Flask:
     db.init_app(app)
     jwt.init_app(app)
     bcrypt.init_app(app)
+    mail.init_app(app)
     allowed_origins = [
         origin.strip()
         for origin in app.config["FRONTEND_URL"].split(",")
