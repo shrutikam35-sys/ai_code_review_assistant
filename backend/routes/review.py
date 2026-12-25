@@ -36,7 +36,7 @@ def create_review():
         return jsonify({"error": str(error)}), 400
 
     except Exception:
-    current_app.logger.exception("Code review failed")
-    return jsonify({
-        "error": "Unable to complete code review. Please try again."
-    }), 500
+        current_app.logger.exception("Code review failed")
+        return jsonify({
+            "error": "Unable to complete code review. Please try again."
+        }), 500
