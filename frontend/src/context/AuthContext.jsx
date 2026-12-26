@@ -1,12 +1,37 @@
 
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import api from "../services/api";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const restoreUser = async () => {
+      const token = localStorage.getItem("access_token");
+
+      if (!token) {
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const response = await api.get("/auth/me");
+        setUser(response.data.user || null);
+      } catch (error) {
+        console.error("Unable to restore user session:", error);
+
+        localStorage.removeItem("access_token");
+        setUser(null);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    restoreUser();
+  }, []);
 
   const login = async (credentials) => {
     setLoading(true);

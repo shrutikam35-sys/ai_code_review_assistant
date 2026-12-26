@@ -1,3 +1,4 @@
+
 from flask import Blueprint, jsonify, current_app, send_file
 from flask_jwt_extended import jwt_required, get_jwt_identity
 
@@ -39,19 +40,27 @@ def download_review_report(review_id):
 
         report_data = {
             "filename": review.project.project_name,
-            "overall_summary": review.summary or "No summary available.",
+
+            "overall_summary": (
+                review.summary or "No summary available."
+            ),
+
             "quality_rating": review.review_score or 0,
+
             "strengths": ai_review.get("strengths", []),
+
             "issues": [
                 {
                     "title": finding.issue,
                     "severity": finding.severity,
                     "line": finding.line_number or 0,
                     "description": finding.explanation or "",
-                    "suggestion": finding.suggestion or ""
+                    "suggestion": finding.suggestion or "",
+                    "source": finding.source or "ai"
                 }
                 for finding in review.findings
             ],
+
             "improvements": ai_review.get("improvements", [])
         }
 
@@ -68,7 +77,9 @@ def download_review_report(review_id):
         )
 
     except Exception:
-        current_app.logger.exception("PDF report generation failed")
+        current_app.logger.exception(
+            "PDF report generation failed"
+        )
 
         return jsonify({
             "error": "Unable to generate PDF report."
