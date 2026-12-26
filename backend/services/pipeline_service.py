@@ -81,7 +81,12 @@ def calculate_code_metrics(code, extension):
     }
 
 
-def run_code_review(code, filename="submitted_code.py", save_to_database=True):
+def run_code_review(
+    code,
+    filename="submitted_code.py",
+    save_to_database=True,
+    saved_filename=None
+):
     """Run code analysis, generate AI review and documentation,
     and optionally save results in the database.
     """
@@ -149,7 +154,8 @@ def run_code_review(code, filename="submitted_code.py", save_to_database=True):
         project = Project(
             user_id=int(user_id),
             project_name=filename,
-            upload_type="snippet",
+            upload_type="file" if saved_filename else "snippet",
+            source_url=saved_filename,
             language=extension.lstrip(".")
         )
 

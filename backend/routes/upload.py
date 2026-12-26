@@ -15,6 +15,8 @@ upload_bp = Blueprint("upload", __name__, url_prefix="/api/uploads")
 @upload_bp.post("/")
 @jwt_required()
 def upload_file():
+    file_info = None
+
     try:
         uploaded_file = request.files.get("file")
 
@@ -39,13 +41,12 @@ def upload_file():
             current_app.config["UPLOAD_FOLDER"]
         )
 
-        # Read the uploaded source code
         code = read_code_file(file_info["file_path"])
 
-        # Run the existing AI code review pipeline
         review_result = run_code_review(
             code=code,
-            filename=file_info["original_filename"]
+            filename=file_info["original_filename"],
+            saved_filename=file_info["saved_filename"]
         )
 
         return jsonify({
@@ -65,6 +66,18 @@ def upload_file():
         current_app.logger.exception(
             "File upload and code review failed"
         )
+
+        # Remove the physical file if its database review failed.
+        if file_info:
+            try:
+                from pathlib import Path
+
+                Path(file_info["file_path"]).unlink(missing_ok=True)
+            except OSError:
+                current_app.logger.exception(
+                    "Unable to remove uploaded file after failure"
+                )
+
         return jsonify({
             "error": "Unable to upload file or complete code review."
         }), 500
