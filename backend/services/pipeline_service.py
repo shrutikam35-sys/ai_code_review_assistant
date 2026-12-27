@@ -1,19 +1,29 @@
 
 import ast
 import tempfile
-from pathlib import Path
+import os
+import html
+import resend
 
+from pathlib import Path
+from flask import current_app
 from flask_jwt_extended import get_jwt_identity
 
 from extensions import db
 from models.project import Project
 from models.review import Review
 from models.review_finding import ReviewFinding
+from models.user import User
 
 from services.pylint_service import analyze_python_code
 from services.bandit_service import analyze_security
 from services.radon_service import analyze_complexity
-from services.ai_service import review_code_with_ai
+
+from services.ai_service import (
+    review_code_with_ai,
+    detect_language
+)
+
 from services.documentation_service import generate_documentation
 
 
@@ -29,17 +39,115 @@ def _get_severity(value):
     return "info"
 
 
+def _send_review_completion_email(user, result):
+    """Send an email after successful code review completion."""
+
+    api_key = os.getenv("RESEND_API_KEY")
+    email_from = os.getenv("EMAIL_FROM")
+
+    if not api_key or not email_from:
+        current_app.logger.warning(
+            "Review notification email skipped: "
+            "Resend configuration is incomplete."
+        )
+        return
+
+    try:
+        resend.api_key = api_key
+
+        safe_name = html.escape(user.name or "User")
+        safe_filename = html.escape(result["filename"])
+        safe_language = html.escape(result["language"])
+        quality_score = result["code_quality_score"]
+
+        params = {
+            "from": email_from,
+            "to": [user.email],
+            "subject": "Code Review Completed - AI Code Review Assistant",
+            "html": f"""
+                <h2>Hello {safe_name},</h2>
+
+                <p>Your code review has been completed successfully!</p>
+
+                <h3>Review Details</h3>
+
+                <p><strong>File Name:</strong> {safe_filename}</p>
+
+                <p><strong>Programming Language:</strong>
+                {safe_language}</p>
+
+                <p><strong>Quality Score:</strong>
+                {quality_score}/100</p>
+
+                <p>Your AI code analysis and documentation
+                are now available in your dashboard.</p>
+
+                <p>Thank you for using AI Code Review Assistant.</p>
+
+                <p>Regards,<br>
+                AI Code Review Assistant Team</p>
+            """,
+            "text": (
+                f"Hello {user.name or 'User'},\n\n"
+                "Your code review has been completed successfully!\n\n"
+                f"File Name: {result['filename']}\n"
+                f"Programming Language: {result['language']}\n"
+                f"Quality Score: {quality_score}/100\n\n"
+                "Your AI code analysis and documentation "
+                "are now available in your dashboard.\n\n"
+                "Regards,\n"
+                "AI Code Review Assistant Team"
+            )
+        }
+
+        response = resend.Emails.send(params)
+
+        current_app.logger.info(
+            "Code review completion email sent. Email ID: %s",
+            response.get("id")
+        )
+
+    except Exception:
+        # Email failure must not undo a completed code review.
+        current_app.logger.exception(
+            "Failed to send code review completion email."
+        )
+
+
+def normalize_ai_rating(ai_results):
+    """Normalize AI quality rating to a 0-100 scale."""
+
+    rating = ai_results.get("quality_rating")
+
+    try:
+        rating = float(rating)
+    except (TypeError, ValueError):
+        return ai_results
+
+    if 0 <= rating <= 10:
+        rating *= 10
+
+    rating = max(0, min(100, rating))
+    ai_results["quality_rating"] = round(rating, 2)
+
+    return ai_results
+
+
 def calculate_code_metrics(code, extension):
-    """Calculate basic source code metrics."""
+    """Calculate source code metrics supported for the language."""
 
     lines = code.splitlines()
     total_loc = len(lines)
 
-    num_functions = 0
-    num_classes = 0
-    avg_function_length = 0.0
+    num_functions = None
+    num_classes = None
+    avg_function_length = None
 
     if extension == PYTHON_EXTENSION:
+        num_functions = 0
+        num_classes = 0
+        avg_function_length = 0.0
+
         try:
             tree = ast.parse(code)
 
@@ -89,10 +197,8 @@ def calculate_code_quality_score(
 ):
     """Calculate an overall code quality score out of 100."""
 
-    # Start with a perfect score.
     score = 100.0
 
-    # Pylint score: 30% weight.
     pylint_score = pylint_results.get("score")
 
     if pylint_score is not None:
@@ -101,7 +207,6 @@ def calculate_code_quality_score(
             + float(pylint_score) * 0.30
         )
 
-    # Security issues reduce the score.
     security_issues = bandit_results.get("issues", [])
 
     for issue in security_issues:
@@ -116,7 +221,6 @@ def calculate_code_quality_score(
         elif severity == "low":
             score -= 3
 
-    # High code complexity reduces the score.
     complexity_blocks = radon_results.get("complexity", [])
 
     if complexity_blocks:
@@ -134,13 +238,12 @@ def calculate_code_quality_score(
         elif average_complexity > 5:
             score -= 5
 
-    # AI quality rating: 50% weight.
     ai_rating = ai_results.get("quality_rating")
 
     if ai_rating is not None:
         score = (
             score * 0.50
-            + float(ai_rating) * 10 * 0.50
+            + float(ai_rating) * 0.50
         )
 
     return round(max(0, min(100, score)), 2)
@@ -152,9 +255,7 @@ def run_code_review(
     save_to_database=True,
     saved_filename=None
 ):
-    """Run code analysis, generate AI review and documentation,
-    and optionally save results in the database.
-    """
+    """Run multi-language code analysis, AI review and documentation."""
 
     if not isinstance(code, str) or not code.strip():
         raise ValueError("Please provide valid source code.")
@@ -167,12 +268,18 @@ def run_code_review(
     if not extension:
         raise ValueError("Filename must have a file extension.")
 
+    language = detect_language(filename)
+
+    if language == "Unknown":
+        raise ValueError("Unsupported programming language.")
+
     pylint_results = {}
     bandit_results = {}
     radon_results = {}
 
     code_metrics = calculate_code_metrics(code, extension)
 
+    # Python-specific static analysis.
     if extension == PYTHON_EXTENSION:
         with tempfile.TemporaryDirectory(
             prefix="ai_code_review_"
@@ -185,19 +292,27 @@ def run_code_review(
             bandit_results = analyze_security(temp_file)
             radon_results = analyze_complexity(temp_file)
 
+    # AI code review.
     ai_results = review_code_with_ai(
         code=code,
         pylint_results=pylint_results,
         bandit_results=bandit_results,
-        radon_results=radon_results
+        radon_results=radon_results,
+        language=language
     )
 
+    if not isinstance(ai_results, dict):
+        raise ValueError("Invalid AI review response.")
+
+    ai_results = normalize_ai_rating(ai_results)
+
+    # Generate documentation.
     documentation = generate_documentation(
         code=code,
         filename=filename
     )
 
-    # Calculate overall code quality score.
+    # Calculate overall score.
     code_quality_score = calculate_code_quality_score(
         pylint_results=pylint_results,
         bandit_results=bandit_results,
@@ -207,6 +322,7 @@ def run_code_review(
 
     result = {
         "filename": filename,
+        "language": language,
         "code_quality_score": code_quality_score,
         "static_analysis": {
             "pylint": pylint_results,
@@ -225,6 +341,11 @@ def run_code_review(
         if user_id is None:
             raise ValueError("Please log in before saving a review.")
 
+        user = db.session.get(User, int(user_id))
+
+        if not user:
+            raise ValueError("User account not found.")
+
         project = Project(
             user_id=int(user_id),
             project_name=filename,
@@ -241,14 +362,18 @@ def run_code_review(
         maintainability_blocks = radon_results.get("maintainability", [])
 
         average_complexity = (
-            sum(item.get("complexity", 0) for item in complexity_blocks)
-            / len(complexity_blocks)
+            sum(
+                item.get("complexity", 0)
+                for item in complexity_blocks
+            ) / len(complexity_blocks)
             if complexity_blocks else 0
         )
 
         average_maintainability = (
-            sum(item.get("mi", 0) for item in maintainability_blocks)
-            / len(maintainability_blocks)
+            sum(
+                item.get("mi", 0)
+                for item in maintainability_blocks
+            ) / len(maintainability_blocks)
             if maintainability_blocks else 0
         )
 
@@ -261,14 +386,15 @@ def run_code_review(
             maintainability_index=average_maintainability,
             cyclomatic_complexity=average_complexity,
             total_loc=code_metrics["total_loc"],
-            num_functions=code_metrics["num_functions"],
-            num_classes=code_metrics["num_classes"],
-            avg_function_length=code_metrics["avg_function_length"],
+            num_functions=code_metrics["num_functions"] or 0,
+            num_classes=code_metrics["num_classes"] or 0,
+            avg_function_length=code_metrics["avg_function_length"] or 0,
             static_report_json={
                 "static_analysis": result["static_analysis"],
                 "code_metrics": code_metrics,
                 "ai_review": ai_results,
-                "code_quality_score": code_quality_score
+                "code_quality_score": code_quality_score,
+                "language": language
             },
             documentation_json=documentation
         )
@@ -335,9 +461,13 @@ def run_code_review(
         if findings:
             db.session.add_all(findings)
 
+        # Save the review before attempting to send the email.
         db.session.commit()
 
         result["project_id"] = project.id
         result["review_id"] = review.id
+
+        # Send completion notification after successful database commit.
+        _send_review_completion_email(user, result)
 
     return result

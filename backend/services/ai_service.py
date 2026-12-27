@@ -12,6 +12,29 @@ BASE_DIR = Path(__file__).resolve().parents[1]
 load_dotenv(BASE_DIR / ".env", override=True)
 
 
+LANGUAGE_MAP = {
+    ".py": "Python",
+    ".js": "JavaScript",
+    ".jsx": "React JSX (JavaScript)",
+    ".ts": "TypeScript",
+    ".tsx": "React TSX (TypeScript)",
+    ".java": "Java",
+    ".c": "C",
+    ".cpp": "C++",
+    ".html": "HTML",
+    ".css": "CSS",
+    ".sql": "SQL",
+}
+
+
+def detect_language(filename):
+    """Detect programming language using the file extension."""
+
+    extension = Path(filename).suffix.lower()
+
+    return LANGUAGE_MAP.get(extension, "Unknown")
+
+
 def get_ai_client():
     """Create an AI client using environment configuration."""
 
@@ -34,15 +57,19 @@ def review_code_with_ai(
     code,
     pylint_results=None,
     bandit_results=None,
-    radon_results=None
+    radon_results=None,
+    language="Unknown"
 ):
-    """Generate an AI-powered code review."""
+    """Generate a language-specific AI-powered code review."""
 
     if not isinstance(code, str) or not code.strip():
         raise ValueError("Please provide valid source code.")
 
     if len(code) > 30000:
         raise ValueError("Code is too large for AI review.")
+
+    if not isinstance(language, str) or not language.strip():
+        language = "Unknown"
 
     model = os.getenv("AI_MODEL", "gpt-4o-mini")
     client = get_ai_client()
@@ -53,8 +80,27 @@ def review_code_with_ai(
         "radon": radon_results or {},
     }
 
-    system_prompt = """
+    system_prompt = f"""
 You are an experienced software developer and code reviewer.
+
+The programming language being reviewed is: {language}.
+
+IMPORTANT:
+Analyze the submitted code according to the syntax, standards,
+security practices and conventions of {language}.
+
+For example:
+- Python: Check Python syntax, exceptions, imports and best practices.
+- JavaScript: Check ES6+, async operations, DOM and browser issues.
+- React JSX: Check component structure, hooks, props and state.
+- TypeScript: Check types, interfaces and type safety.
+- React TSX: Check React components and TypeScript types.
+- Java: Check classes, exceptions, object-oriented design and security.
+- C: Check memory management, pointers and buffer safety.
+- C++: Check memory management, STL usage and object-oriented design.
+- HTML: Check semantic structure, accessibility and invalid markup.
+- CSS: Check selectors, responsive design and maintainability.
+- SQL: Check query correctness, injection risks and query performance.
 
 Review the submitted source code carefully.
 
@@ -66,27 +112,29 @@ Identify:
 5. Suggestions for improvement.
 
 Use the static analysis results provided.
+If a static analysis tool is not applicable to this language,
+do not treat its missing results as errors.
 
 Return only one valid JSON object.
-Do not include Markdown code fences or any explanation outside JSON.
+Do not include Markdown code fences or explanations outside JSON.
 
 Use exactly this structure:
 
-{
+{{
     "overall_summary": "Short overall review",
     "quality_rating": 0,
     "strengths": ["Strength of the code"],
     "issues": [
-        {
+        {{
             "title": "Issue title",
             "severity": "High",
             "line": 0,
             "description": "Explain the problem",
             "suggestion": "Explain how to fix it"
-        }
+        }}
     ],
     "improvements": ["Suggested improvement"]
-}
+}}
 
 Rules:
 - quality_rating must be a number from 0 to 10.
@@ -99,7 +147,7 @@ Rules:
 """
 
     user_prompt = f"""
-Review the following source code.
+Review the following {language} source code.
 
 STATIC ANALYSIS RESULTS:
 {json.dumps(analysis_data, indent=2)}

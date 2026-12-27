@@ -44,6 +44,23 @@ def clean_text(value):
     return text
 
 
+def normalize_quality_rating(value):
+    """Convert quality ratings to a 0-100 scale."""
+
+    try:
+        rating = float(value)
+    except (TypeError, ValueError):
+        return None
+
+    if not 0 <= rating <= 100:
+        return None
+
+    if rating <= 10:
+        rating *= 10
+
+    return round(rating, 2)
+
+
 def normalize_text(value):
     """Normalize text for duplicate comparison."""
 
@@ -122,7 +139,6 @@ def remove_duplicate_findings(issues):
     )
 
     for issue in sorted_issues:
-
         duplicate = any(
             are_duplicates(issue, existing)
             for existing in unique_issues
@@ -192,7 +208,6 @@ def generate_pdf_report(review_data, report_folder):
 
     story = []
 
-    # Report title
     story.append(
         Paragraph("AI Code Review Report", title_style)
     )
@@ -227,16 +242,20 @@ def generate_pdf_report(review_data, report_folder):
 
     story.append(Spacer(1, 12))
 
-    # Quality rating
-    quality = escape(
-        clean_text(
-            review_data.get("quality_rating", "Not available")
-        )
+    # Quality rating out of 100
+    quality = normalize_quality_rating(
+        review_data.get("quality_rating")
+    )
+
+    quality_text = (
+        f"{quality:g}/100"
+        if quality is not None
+        else "Not available"
     )
 
     story.append(
         Paragraph(
-            f"Quality Rating: {quality}/10",
+            f"Quality Rating: {quality_text}",
             body_style
         )
     )
@@ -271,7 +290,6 @@ def generate_pdf_report(review_data, report_folder):
     )
 
     issues = review_data.get("issues", [])
-
     issues = remove_duplicate_findings(issues)
 
     if issues:

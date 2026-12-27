@@ -1,4 +1,6 @@
 
+from pathlib import Path
+
 from flask import Blueprint, current_app, jsonify, request
 from flask_jwt_extended import jwt_required
 
@@ -25,17 +27,9 @@ def upload_file():
                 "error": "Please select a file."
             }), 400
 
-        allowed_extensions = current_app.config["ALLOWED_EXTENSIONS"]
-        extension = uploaded_file.filename.rsplit(".", 1)[-1].lower()
-
-        if (
-            "." not in uploaded_file.filename
-            or extension not in allowed_extensions
-        ):
-            return jsonify({
-                "error": "Unsupported file type. Please upload a supported code file."
-            }), 400
-
+        # Validate and save using file_processor.py
+        # It supports Python, JavaScript, Java, C, C++,
+        # TypeScript, HTML, CSS and SQL.
         file_info = save_uploaded_file(
             uploaded_file,
             current_app.config["UPLOAD_FOLDER"]
@@ -60,18 +54,17 @@ def upload_file():
         }), 200
 
     except ValueError as error:
-        return jsonify({"error": str(error)}), 400
+        return jsonify({
+            "error": str(error)
+        }), 400
 
     except Exception:
         current_app.logger.exception(
             "File upload and code review failed"
         )
 
-        # Remove the physical file if its database review failed.
         if file_info:
             try:
-                from pathlib import Path
-
                 Path(file_info["file_path"]).unlink(missing_ok=True)
             except OSError:
                 current_app.logger.exception(

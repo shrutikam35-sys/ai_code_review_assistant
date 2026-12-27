@@ -81,7 +81,20 @@ class Config:
         os.getenv("MAX_FILES_PER_UPLOAD", "20")
     )
 
-    ALLOWED_EXTENSIONS = {"py", "js", "jsx", "ts", "tsx"}
+    # Multi-language code upload support
+    ALLOWED_EXTENSIONS = {
+        "py",
+        "js",
+        "jsx",
+        "ts",
+        "tsx",
+        "java",
+        "c",
+        "cpp",
+        "html",
+        "css",
+        "sql",
+    }
 
     IGNORED_DIRS = {
         "__pycache__",
