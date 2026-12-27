@@ -81,6 +81,71 @@ def calculate_code_metrics(code, extension):
     }
 
 
+def calculate_code_quality_score(
+    pylint_results,
+    bandit_results,
+    radon_results,
+    ai_results
+):
+    """Calculate an overall code quality score out of 100."""
+
+    # Start with a perfect score.
+    score = 100.0
+
+    # Pylint score: 30% weight.
+    pylint_score = pylint_results.get("score")
+
+    if pylint_score is not None:
+        score = (
+            score * 0.70
+            + float(pylint_score) * 0.30
+        )
+
+    # Security issues reduce the score.
+    security_issues = bandit_results.get("issues", [])
+
+    for issue in security_issues:
+        severity = str(
+            issue.get("severity", "")
+        ).lower()
+
+        if severity == "high":
+            score -= 15
+        elif severity == "medium":
+            score -= 8
+        elif severity == "low":
+            score -= 3
+
+    # High code complexity reduces the score.
+    complexity_blocks = radon_results.get("complexity", [])
+
+    if complexity_blocks:
+        average_complexity = (
+            sum(
+                item.get("complexity", 0)
+                for item in complexity_blocks
+            ) / len(complexity_blocks)
+        )
+
+        if average_complexity > 15:
+            score -= 15
+        elif average_complexity > 10:
+            score -= 10
+        elif average_complexity > 5:
+            score -= 5
+
+    # AI quality rating: 50% weight.
+    ai_rating = ai_results.get("quality_rating")
+
+    if ai_rating is not None:
+        score = (
+            score * 0.50
+            + float(ai_rating) * 10 * 0.50
+        )
+
+    return round(max(0, min(100, score)), 2)
+
+
 def run_code_review(
     code,
     filename="submitted_code.py",
@@ -132,8 +197,17 @@ def run_code_review(
         filename=filename
     )
 
+    # Calculate overall code quality score.
+    code_quality_score = calculate_code_quality_score(
+        pylint_results=pylint_results,
+        bandit_results=bandit_results,
+        radon_results=radon_results,
+        ai_results=ai_results
+    )
+
     result = {
         "filename": filename,
+        "code_quality_score": code_quality_score,
         "static_analysis": {
             "pylint": pylint_results,
             "bandit": bandit_results,
@@ -181,7 +255,7 @@ def run_code_review(
         review = Review(
             project_id=project.id,
             status="completed",
-            review_score=ai_results.get("quality_rating"),
+            review_score=code_quality_score,
             summary=ai_results.get("overall_summary"),
             pylint_score=pylint_score,
             maintainability_index=average_maintainability,
@@ -193,7 +267,8 @@ def run_code_review(
             static_report_json={
                 "static_analysis": result["static_analysis"],
                 "code_metrics": code_metrics,
-                "ai_review": ai_results
+                "ai_review": ai_results,
+                "code_quality_score": code_quality_score
             },
             documentation_json=documentation
         )
@@ -210,7 +285,9 @@ def run_code_review(
                     source="ai",
                     category="best_practice",
                     severity=_get_severity(issue.get("severity")),
-                    issue=str(issue.get("title", "AI detected issue"))[:300],
+                    issue=str(
+                        issue.get("title", "AI detected issue")
+                    )[:300],
                     explanation=issue.get("description", ""),
                     suggestion=issue.get("suggestion", ""),
                     file_name=filename,
@@ -225,7 +302,9 @@ def run_code_review(
                     source="pylint",
                     category="style",
                     severity="low",
-                    issue=str(issue.get("symbol") or "Pylint issue")[:300],
+                    issue=str(
+                        issue.get("symbol") or "Pylint issue"
+                    )[:300],
                     explanation=issue.get("message", ""),
                     suggestion="Review and correct this Pylint warning.",
                     file_name=filename,
@@ -240,9 +319,14 @@ def run_code_review(
                     source="bandit",
                     category="security",
                     severity=_get_severity(issue.get("severity")),
-                    issue=str(issue.get("test_id") or "Security issue")[:300],
+                    issue=str(
+                        issue.get("test_id") or "Security issue"
+                    )[:300],
                     explanation=issue.get("message", ""),
-                    suggestion="Review this security finding and apply a safe fix.",
+                    suggestion=(
+                        "Review this security finding and apply "
+                        "a safe fix."
+                    ),
                     file_name=filename,
                     line_number=issue.get("line", 0)
                 )
