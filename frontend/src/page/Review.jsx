@@ -1,6 +1,6 @@
-
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import Editor from "@monaco-editor/react";
 import api from "../services/api";
 
 function Review() {
@@ -8,6 +8,7 @@ function Review() {
 
   const [filename, setFilename] = useState("sample.py");
   const [code, setCode] = useState("");
+  const [language, setLanguage] = useState("python");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -41,19 +42,45 @@ function Review() {
     }
   };
 
+  const handleLanguageChange = (value) => {
+    setLanguage(value);
+
+    const extensions = {
+      python: ".py",
+      javascript: ".js",
+      typescript: ".ts",
+      java: ".java",
+      cpp: ".cpp",
+      c: ".c",
+      html: ".html",
+      css: ".css",
+      sql: ".sql",
+    };
+
+    setFilename((current) => {
+      const name = current.replace(/\.[^/.]+$/, "");
+      return name + extensions[value];
+    });
+  };
+
   return (
     <div className="min-h-screen bg-slate-950 p-6 text-white">
-      <div className="mx-auto max-w-5xl">
-        <h1 className="text-3xl font-bold">New Code Review</h1>
+      <div className="mx-auto max-w-6xl">
+
+        <h1 className="text-3xl font-bold">
+          New Code Review
+        </h1>
 
         <p className="mt-2 text-slate-400">
-          Submit your source code for AI-powered analysis.
+          Write or paste your source code using the professional code editor.
         </p>
 
         <form
           onSubmit={handleSubmit}
           className="mt-8 space-y-6 rounded-2xl border border-slate-800 bg-slate-900 p-6"
         >
+
+          {/* File Name */}
           <div>
             <label className="mb-2 block font-medium">
               File Name
@@ -69,24 +96,61 @@ function Review() {
             />
           </div>
 
+          {/* Language Selection */}
           <div>
             <label className="mb-2 block font-medium">
-              Source Code
+              Programming Language
             </label>
 
-            <textarea
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              required
-              rows={15}
-              spellCheck={false}
-              className="w-full rounded-lg border border-slate-700 bg-slate-800 p-4 font-mono text-sm outline-none focus:border-blue-500"
-              placeholder="Paste your Python code here..."
-            />
+            <select
+              value={language}
+              onChange={(e) => handleLanguageChange(e.target.value)}
+              className="w-full rounded-lg border border-slate-700 bg-slate-800 p-3 outline-none focus:border-blue-500"
+            >
+              <option value="python">Python</option>
+              <option value="javascript">JavaScript</option>
+              <option value="typescript">TypeScript</option>
+              <option value="java">Java</option>
+              <option value="cpp">C++</option>
+              <option value="c">C</option>
+              <option value="html">HTML</option>
+              <option value="css">CSS</option>
+              <option value="sql">SQL</option>
+            </select>
+          </div>
+
+          {/* Monaco Code Editor */}
+          <div>
+            <label className="mb-2 block font-medium">
+              Source Code Editor
+            </label>
+
+            <div className="overflow-hidden rounded-lg border border-slate-700">
+              <Editor
+                height="450px"
+                language={language}
+                theme="vs-dark"
+                value={code}
+                onChange={(value) => setCode(value || "")}
+                options={{
+                  minimap: { enabled: true },
+                  fontSize: 14,
+                  lineNumbers: "on",
+                  automaticLayout: true,
+                  scrollBeyondLastLine: false,
+                  wordWrap: "on",
+                  tabSize: 4,
+                  suggestOnTriggerCharacters: true,
+                  quickSuggestions: true,
+                }}
+              />
+            </div>
           </div>
 
           {error && (
-            <p className="text-sm text-red-400">{error}</p>
+            <p className="text-sm text-red-400">
+              {error}
+            </p>
           )}
 
           <button
@@ -96,6 +160,7 @@ function Review() {
           >
             {loading ? "Analyzing Code..." : "Review My Code"}
           </button>
+
         </form>
       </div>
     </div>
