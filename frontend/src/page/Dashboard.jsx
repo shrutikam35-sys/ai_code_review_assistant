@@ -15,6 +15,7 @@ import {
   Moon,
   Sun,
   BarChart3,
+  WandSparkles,
 } from "lucide-react";
 
 function Dashboard() {
@@ -48,6 +49,13 @@ function Dashboard() {
             className="flex gap-3 rounded-lg p-3 hover:bg-slate-800"
           >
             <Code2 size={20} /> New Code Review
+          </Link>
+
+          <Link
+            to="/refactor"
+            className="flex gap-3 rounded-lg p-3 hover:bg-slate-800"
+          >
+            <WandSparkles size={20} /> AI Code Refactoring
           </Link>
 
           <Link
@@ -145,6 +153,14 @@ function Dashboard() {
               <UploadCloud size={20} />
               Upload Code File
             </Link>
+
+            <Link
+              to="/refactor"
+              className="inline-flex items-center gap-2 rounded-lg border border-purple-500 px-6 py-3 font-semibold hover:bg-purple-900"
+            >
+              <WandSparkles size={20} />
+              Refactor Code
+            </Link>
           </div>
         </section>
 
@@ -186,6 +202,20 @@ function Dashboard() {
             </p>
             <span className="mt-4 inline-block text-sm font-semibold text-blue-400">
               View Analytics →
+            </span>
+          </Link>
+
+          <Link
+            to="/refactor"
+            className="rounded-xl border border-slate-800 bg-slate-900 p-6 transition hover:border-purple-500 hover:bg-slate-800"
+          >
+            <WandSparkles className="mb-4 text-purple-400" size={28} />
+            <h3 className="font-semibold">AI Code Refactoring</h3>
+            <p className="mt-2 text-sm text-slate-400">
+              Improve code quality and generate cleaner code using AI.
+            </p>
+            <span className="mt-4 inline-block text-sm font-semibold text-purple-400">
+              Refactor Code →
             </span>
           </Link>
 

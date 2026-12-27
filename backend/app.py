@@ -5,7 +5,8 @@ from flask import Flask, jsonify
 from werkzeug.exceptions import HTTPException
 
 from config import Config
-from extensions import bcrypt, cors, db, jwt, mail
+from extensions import bcrypt, cors, db, jwt, mail, oauth
+
 import models  # noqa: F401 - ensures SQLAlchemy registers all tables
 from models.token_blocklist import TokenBlocklist
 
@@ -15,6 +16,7 @@ from routes.upload import upload_bp
 from routes.history import history_bp
 from routes.report import report_bp
 from routes.analytics import analytics_bp
+from routes.refactor import refactor_bp
 
 
 def create_app(config_class=Config) -> Flask:
@@ -45,6 +47,24 @@ def create_app(config_class=Config) -> Flask:
     jwt.init_app(app)
     bcrypt.init_app(app)
     mail.init_app(app)
+    oauth.init_app(app)
+
+    # Configure GitHub OAuth
+    if (
+        app.config.get("GITHUB_CLIENT_ID")
+        and app.config.get("GITHUB_CLIENT_SECRET")
+    ):
+        oauth.register(
+            name="github",
+            client_id=app.config["GITHUB_CLIENT_ID"],
+            client_secret=app.config["GITHUB_CLIENT_SECRET"],
+            authorize_url="https://github.com/login/oauth/authorize",
+            access_token_url="https://github.com/login/oauth/access_token",
+            api_base_url="https://api.github.com/",
+            client_kwargs={
+                "scope": "read:user user:email"
+            },
+        )
 
     allowed_origins = [
         origin.strip()
@@ -132,6 +152,7 @@ def create_app(config_class=Config) -> Flask:
     app.register_blueprint(history_bp)
     app.register_blueprint(report_bp)
     app.register_blueprint(analytics_bp)
+    app.register_blueprint(refactor_bp)
 
     # Create tables automatically
     with app.app_context():

@@ -5,8 +5,9 @@ import html
 import resend
 
 from datetime import datetime, timedelta, timezone
+from urllib.parse import quote
 
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, current_app, jsonify, request, redirect
 from flask_jwt_extended import (
     create_access_token,
     get_jwt,
@@ -14,7 +15,7 @@ from flask_jwt_extended import (
     jwt_required,
 )
 
-from extensions import db
+from extensions import db, oauth
 from models.token_blocklist import TokenBlocklist
 from models.user import User
 from utils.validators import is_valid_email, validate_password
@@ -75,6 +76,159 @@ def _send_reset_email(recipient, name, reset_link, ttl_minutes):
     )
 
 
+# ---------------- GITHUB OAUTH ----------------
+
+@auth_bp.get("/github")
+def github_login():
+    """Start GitHub OAuth login."""
+
+    github = oauth.create_client("github")
+
+    if not github:
+        return jsonify({
+            "error": "GitHub login is not configured."
+        }), 503
+
+    callback_url = current_app.config["GITHUB_CALLBACK_URL"]
+
+    return github.authorize_redirect(callback_url)
+
+
+@auth_bp.get("/github/callback")
+def github_callback():
+    """Handle GitHub OAuth callback and create application JWT."""
+
+    try:
+        github = oauth.create_client("github")
+
+        if not github:
+            return jsonify({
+                "error": "GitHub login is not configured."
+            }), 503
+
+        github.authorize_access_token()
+
+        github_user_response = github.get("user")
+        github_user_response.raise_for_status()
+        github_user = github_user_response.json()
+
+        github_id = str(github_user.get("id", ""))
+
+        if not github_id:
+            return jsonify({
+                "error": "Unable to retrieve GitHub account ID."
+            }), 400
+
+        # Get verified GitHub email addresses
+        email_response = github.get("user/emails")
+        email_response.raise_for_status()
+        emails = email_response.json()
+
+        primary_email = next(
+            (
+                item.get("email")
+                for item in emails
+                if item.get("primary") and item.get("verified")
+            ),
+            None,
+        )
+
+        if not primary_email:
+            return jsonify({
+                "error": (
+                    "A verified primary GitHub email is required. "
+                    "Please verify an email in your GitHub settings."
+                )
+            }), 400
+
+        email = primary_email.strip().lower()
+
+        if not is_valid_email(email):
+            return jsonify({
+                "error": "GitHub returned an invalid email address."
+            }), 400
+
+        # Find an existing account by GitHub ID
+        user = User.query.filter_by(
+            github_id=github_id
+        ).first()
+
+        if not user:
+            # Link an existing account using verified email
+            user = User.query.filter_by(
+                email=email
+            ).first()
+
+            if user:
+                if user.github_id and user.github_id != github_id:
+                    return jsonify({
+                        "error": (
+                            "This email is already linked "
+                            "to another GitHub account."
+                        )
+                    }), 409
+
+                user.github_id = github_id
+
+            else:
+                # Create a new GitHub user
+                name = (
+                    github_user.get("name")
+                    or github_user.get("login")
+                    or "GitHub User"
+                )
+
+                user = User(
+                    name=name[:120],
+                    email=email,
+                    github_id=github_id,
+                )
+
+                # Generate a random password for OAuth-only accounts
+                user.set_password(secrets.token_urlsafe(48))
+
+                db.session.add(user)
+
+            db.session.commit()
+
+        access_token = create_access_token(
+            identity=str(user.id)
+        )
+
+        frontend_url = (
+            current_app.config["FRONTEND_URL"]
+            .split(",")[0]
+            .strip()
+            .rstrip("/")
+        )
+
+        # Send JWT in URL fragment rather than query parameters
+        return redirect(
+            f"{frontend_url}/oauth/callback"
+            f"#access_token={quote(access_token)}"
+        )
+
+    except Exception:
+        db.session.rollback()
+
+        current_app.logger.exception(
+            "GitHub OAuth authentication failed."
+        )
+
+        frontend_url = (
+            current_app.config["FRONTEND_URL"]
+            .split(",")[0]
+            .strip()
+            .rstrip("/")
+        )
+
+        return redirect(
+            f"{frontend_url}/login?error=github_login_failed"
+        )
+
+
+# ---------------- REGISTRATION ----------------
+
 @auth_bp.post("/register")
 def register():
     data = request.get_json(silent=True) or {}
@@ -115,6 +269,8 @@ def register():
     )
 
 
+# ---------------- LOGIN ----------------
+
 @auth_bp.post("/login")
 def login():
     data = request.get_json(silent=True) or {}
@@ -139,6 +295,8 @@ def login():
     })
 
 
+# ---------------- LOGOUT ----------------
+
 @auth_bp.post("/logout")
 @jwt_required()
 def logout():
@@ -150,6 +308,8 @@ def logout():
 
     return jsonify({"message": "Logged out successfully."})
 
+
+# ---------------- PROFILE ----------------
 
 @auth_bp.get("/me")
 @jwt_required()
@@ -219,6 +379,8 @@ def update_profile():
         "user": user.to_dict(),
     })
 
+
+# ---------------- FORGOT PASSWORD ----------------
 
 @auth_bp.post("/forgot-password")
 def forgot_password():
@@ -290,6 +452,8 @@ def forgot_password():
 
     return jsonify(response_payload)
 
+
+# ---------------- RESET PASSWORD ----------------
 
 @auth_bp.post("/reset-password")
 def reset_password():

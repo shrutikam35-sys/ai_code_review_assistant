@@ -1,4 +1,6 @@
+
 from datetime import datetime, timezone
+
 from extensions import bcrypt, db
 
 
@@ -13,11 +15,27 @@ class User(db.Model):
     name = db.Column(db.String(120), nullable=False)
     email = db.Column(db.String(255), unique=True, nullable=False, index=True)
     password_hash = db.Column(db.String(255), nullable=False)
+
+    # GitHub OAuth
+    github_id = db.Column(db.String(50), unique=True, nullable=True, index=True)
+
+    # Password reset
     reset_token = db.Column(db.String(255), nullable=True, index=True)
-    reset_token_expires_at = db.Column(db.DateTime(timezone=True), nullable=True)
-    created_at = db.Column(db.DateTime(timezone=True), default=_utcnow, nullable=False)
+    reset_token_expires_at = db.Column(
+        db.DateTime(timezone=True), nullable=True
+    )
+
+    # Timestamps
+    created_at = db.Column(
+        db.DateTime(timezone=True),
+        default=_utcnow,
+        nullable=False,
+    )
     updated_at = db.Column(
-        db.DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
+        db.DateTime(timezone=True),
+        default=_utcnow,
+        onupdate=_utcnow,
+        nullable=False,
     )
 
     projects = db.relationship(
@@ -28,16 +46,24 @@ class User(db.Model):
     )
 
     def set_password(self, raw_password: str) -> None:
-        self.password_hash = bcrypt.generate_password_hash(raw_password).decode("utf-8")
+        self.password_hash = bcrypt.generate_password_hash(
+            raw_password
+        ).decode("utf-8")
 
     def check_password(self, raw_password: str) -> bool:
-        return bcrypt.check_password_hash(self.password_hash, raw_password)
+        return bcrypt.check_password_hash(
+            self.password_hash, raw_password
+        )
 
     def to_dict(self) -> dict:
         return {
             "id": self.id,
             "name": self.name,
             "email": self.email,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "created_at": (
+                self.created_at.isoformat() if self.created_at else None
+            ),
+            "updated_at": (
+                self.updated_at.isoformat() if self.updated_at else None
+            ),
         }

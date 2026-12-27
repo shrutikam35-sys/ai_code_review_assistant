@@ -42,9 +42,7 @@ class Config:
     _raw_db_url = os.getenv("DATABASE_URL", "").strip()
 
     if not _raw_db_url and not IS_DEVELOPMENT:
-        raise RuntimeError(
-            "DATABASE_URL must be configured in production."
-        )
+        raise RuntimeError("DATABASE_URL must be configured in production.")
 
     SQLALCHEMY_DATABASE_URI = (
         _normalize_database_url(_raw_db_url)
@@ -55,10 +53,21 @@ class Config:
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
 
-    # CORS
+    # Frontend
     FRONTEND_URL = os.getenv(
-        "FRONTEND_URL", "http://localhost:5173"
-    )
+        "FRONTEND_URL",
+        "http://localhost:5173"
+    ).rstrip("/")
+
+    # GitHub OAuth
+    GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "").strip() or None
+    GITHUB_CLIENT_ID = os.getenv("GITHUB_CLIENT_ID", "").strip()
+    GITHUB_CLIENT_SECRET = os.getenv("GITHUB_CLIENT_SECRET", "").strip()
+
+    GITHUB_CALLBACK_URL = os.getenv(
+        "GITHUB_CALLBACK_URL",
+        "https://ai-code-review-assistant-jrxe.onrender.com/api/auth/github/callback"
+    ).strip()
 
     # File uploads and reports
     UPLOAD_FOLDER = str(BASE_DIR / "uploads")
@@ -94,15 +103,12 @@ class Config:
     AI_MODEL = os.getenv("AI_MODEL", "gpt-4o-mini")
     AI_BASE_URL = os.getenv("AI_BASE_URL", "").strip() or None
 
-    # GitHub API
-    GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "").strip() or None
-
     # Password reset
     RESET_TOKEN_EXPIRES_MINUTES = int(
         os.getenv("RESET_TOKEN_EXPIRES_MINUTES", "30")
     )
 
-    # Email configuration (Gmail SMTP)
+    # Email configuration
     MAIL_SERVER = os.getenv("MAIL_SERVER", "smtp.gmail.com")
     MAIL_PORT = int(os.getenv("MAIL_PORT", "587"))
     MAIL_USE_TLS = True

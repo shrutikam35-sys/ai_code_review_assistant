@@ -30,9 +30,21 @@ function Login() {
       navigate("/dashboard");
     } catch (err) {
       setError(
-        err.response?.data?.error || "Login failed. Please check your details."
+        err.response?.data?.error ||
+          "Login failed. Please check your details."
       );
     }
+  };
+
+  const handleGithubLogin = () => {
+    const apiBaseUrl = import.meta.env.VITE_API_BASE_URL;
+
+    if (!apiBaseUrl) {
+      setError("Backend API URL is not configured.");
+      return;
+    }
+
+    window.location.href = `${apiBaseUrl.replace(/\/+$/, "")}/auth/github`;
   };
 
   return (
@@ -48,7 +60,10 @@ function Login() {
 
         <form onSubmit={handleSubmit} className="mt-8 space-y-5">
           <div>
-            <label className="mb-2 block text-sm">Email Address</label>
+            <label className="mb-2 block text-sm">
+              Email Address
+            </label>
+
             <input
               type="email"
               name="email"
@@ -61,7 +76,10 @@ function Login() {
           </div>
 
           <div>
-            <label className="mb-2 block text-sm">Password</label>
+            <label className="mb-2 block text-sm">
+              Password
+            </label>
+
             <input
               type="password"
               name="password"
@@ -95,9 +113,27 @@ function Login() {
           </button>
         </form>
 
+        <div className="my-6 flex items-center gap-3">
+          <div className="h-px flex-1 bg-slate-700" />
+          <span className="text-sm text-slate-500">OR</span>
+          <div className="h-px flex-1 bg-slate-700" />
+        </div>
+
+        <button
+          type="button"
+          onClick={handleGithubLogin}
+          className="flex w-full items-center justify-center gap-3 rounded-lg border border-slate-600 bg-slate-800 p-3 font-semibold transition hover:bg-slate-700"
+        >
+          <span className="text-lg">●</span>
+          Continue with GitHub
+        </button>
+
         <p className="mt-6 text-center text-sm text-slate-400">
           Don't have an account?{" "}
-          <Link to="/register" className="text-blue-400 hover:underline">
+          <Link
+            to="/register"
+            className="text-blue-400 hover:underline"
+          >
             Register
           </Link>
         </p>

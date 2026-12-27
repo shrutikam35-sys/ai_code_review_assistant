@@ -13,14 +13,21 @@ import Profile from "./page/Profile";
 import ForgotPassword from "./page/ForgotPassword";
 import ResetPassword from "./page/ResetPassword.jsx";
 import Analytics from "./page/Analytics";
+import Refactor from "./page/Refactor";
+import OAuthCallback from "./page/OAuthCallback";
 
 function App() {
   return (
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Navigate to="/login" replace />} />
+
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+
+        {/* GitHub OAuth Callback */}
+        <Route path="/oauth/callback" element={<OAuthCallback />} />
+
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/review" element={<Review />} />
         <Route path="/review-result" element={<ReviewResult />} />
@@ -29,8 +36,11 @@ function App() {
         <Route path="/upload" element={<Upload />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/analytics" element={<Analytics />} />
+        <Route path="/refactor" element={<Refactor />} />
+
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
     </BrowserRouter>

@@ -22,7 +22,6 @@ export function AuthProvider({ children }) {
         setUser(response.data.user || null);
       } catch (error) {
         console.error("Unable to restore user session:", error);
-
         localStorage.removeItem("access_token");
         setUser(null);
       } finally {
@@ -38,7 +37,6 @@ export function AuthProvider({ children }) {
 
     try {
       const response = await api.post("/auth/login", credentials);
-
       const token = response.data.access_token;
 
       if (!token) {
@@ -54,6 +52,29 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const loginWithOAuthToken = async (token) => {
+    if (!token) {
+      throw new Error("Authentication token is missing.");
+    }
+
+    setLoading(true);
+
+    try {
+      localStorage.setItem("access_token", token);
+
+      const response = await api.get("/auth/me");
+      setUser(response.data.user || null);
+
+      return response.data;
+    } catch (error) {
+      localStorage.removeItem("access_token");
+      setUser(null);
+      throw error;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const logout = async () => {
     try {
       await api.post("/auth/logout");
@@ -64,7 +85,15 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        login,
+        loginWithOAuthToken,
+        logout,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
