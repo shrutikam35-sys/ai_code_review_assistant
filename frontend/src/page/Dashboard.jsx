@@ -1,6 +1,7 @@
-
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useTheme } from "../context/ThemeContext";
+
 import {
   LayoutDashboard,
   Code2,
@@ -10,10 +11,13 @@ import {
   ShieldCheck,
   Sparkles,
   UploadCloud,
+  Moon,
+  Sun,
 } from "lucide-react";
 
 function Dashboard() {
   const { user, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -23,6 +27,7 @@ function Dashboard() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-white flex">
+      {/* Sidebar */}
       <aside className="w-64 border-r border-slate-800 bg-slate-900 p-6 hidden md:block">
         <h2 className="text-xl font-bold text-blue-400">
           AI Code Review
@@ -73,6 +78,7 @@ function Dashboard() {
         </button>
       </aside>
 
+      {/* Main Content */}
       <main className="flex-1 p-6 md:p-10">
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -82,11 +88,27 @@ function Dashboard() {
             </p>
           </div>
 
-          <div className="rounded-lg border border-slate-700 px-4 py-2">
-            {user?.name || user?.username || user?.email || "Developer"}
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              onClick={toggleTheme}
+              className="flex items-center gap-2 rounded-lg border border-slate-700 px-4 py-2 hover:bg-slate-800"
+            >
+              {theme === "dark" ? (
+                <Sun size={18} />
+              ) : (
+                <Moon size={18} />
+              )}
+
+              {theme === "dark" ? "Light Mode" : "Dark Mode"}
+            </button>
+
+            <div className="rounded-lg border border-slate-700 px-4 py-2">
+              {user?.name || user?.username || user?.email || "Developer"}
+            </div>
           </div>
         </header>
 
+        {/* Hero Section */}
         <section className="mt-10 rounded-2xl border border-blue-900 bg-gradient-to-r from-blue-950 to-slate-900 p-8">
           <Sparkles className="mb-4 text-blue-400" size={32} />
 
@@ -117,6 +139,7 @@ function Dashboard() {
           </div>
         </section>
 
+        {/* Feature Cards */}
         <section className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           <div className="rounded-xl border border-slate-800 bg-slate-900 p-6">
             <Code2 className="mb-4 text-blue-400" size={28} />
