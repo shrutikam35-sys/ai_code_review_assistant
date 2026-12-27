@@ -12,6 +12,8 @@ import Upload from "./page/Upload";
 import Profile from "./page/Profile";
 import ForgotPassword from "./page/ForgotPassword";
 import ResetPassword from "./page/ResetPassword.jsx";
+import Analytics from "./page/Analytics";
+
 function App() {
   return (
     <BrowserRouter>
@@ -26,9 +28,10 @@ function App() {
         <Route path="/history/:reviewId" element={<HistoryDetails />} />
         <Route path="/upload" element={<Upload />} />
         <Route path="/profile" element={<Profile />} />
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        <Route path="/analytics" element={<Analytics />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
     </BrowserRouter>
   );

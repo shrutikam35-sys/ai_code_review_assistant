@@ -1,3 +1,4 @@
+
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
@@ -13,6 +14,7 @@ import {
   UploadCloud,
   Moon,
   Sun,
+  BarChart3,
 } from "lucide-react";
 
 function Dashboard() {
@@ -60,6 +62,13 @@ function Dashboard() {
             className="flex gap-3 rounded-lg p-3 hover:bg-slate-800"
           >
             <History size={20} /> Review History
+          </Link>
+
+          <Link
+            to="/analytics"
+            className="flex gap-3 rounded-lg p-3 hover:bg-slate-800"
+          >
+            <BarChart3 size={20} /> Repository Analytics
           </Link>
 
           <Link
@@ -141,6 +150,7 @@ function Dashboard() {
 
         {/* Feature Cards */}
         <section className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+
           <div className="rounded-xl border border-slate-800 bg-slate-900 p-6">
             <Code2 className="mb-4 text-blue-400" size={28} />
             <h3 className="font-semibold">Code Analysis</h3>
@@ -164,6 +174,21 @@ function Dashboard() {
               Access your previous code reviews.
             </p>
           </div>
+
+          <Link
+            to="/analytics"
+            className="rounded-xl border border-slate-800 bg-slate-900 p-6 transition hover:border-blue-500 hover:bg-slate-800"
+          >
+            <BarChart3 className="mb-4 text-cyan-400" size={28} />
+            <h3 className="font-semibold">Repository Analytics</h3>
+            <p className="mt-2 text-sm text-slate-400">
+              View quality scores, issue statistics and review trends.
+            </p>
+            <span className="mt-4 inline-block text-sm font-semibold text-blue-400">
+              View Analytics →
+            </span>
+          </Link>
+
         </section>
       </main>
     </div>
