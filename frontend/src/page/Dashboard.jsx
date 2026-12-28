@@ -16,6 +16,7 @@ import {
   Sun,
   BarChart3,
   WandSparkles,
+  GitCompareArrows,
 } from "lucide-react";
 
 function Dashboard() {
@@ -77,6 +78,13 @@ function Dashboard() {
             className="flex gap-3 rounded-lg p-3 hover:bg-slate-800"
           >
             <BarChart3 size={20} /> Repository Analytics
+          </Link>
+
+          <Link
+            to="/comparison"
+            className="flex gap-3 rounded-lg p-3 hover:bg-slate-800"
+          >
+            <GitCompareArrows size={20} /> Repository Comparison
           </Link>
 
           <Link
@@ -216,6 +224,21 @@ function Dashboard() {
             </p>
             <span className="mt-4 inline-block text-sm font-semibold text-purple-400">
               Refactor Code →
+            </span>
+          </Link>
+
+          <Link
+            to="/comparison"
+            className="rounded-xl border border-slate-800 bg-slate-900 p-6 transition hover:border-blue-500 hover:bg-slate-800"
+          >
+            <GitCompareArrows className="mb-4 text-blue-400" size={28} />
+            <h3 className="font-semibold">Repository Comparison</h3>
+            <p className="mt-2 text-sm text-slate-400">
+              Compare two code reviews, track quality changes
+              and identify newly resolved issues.
+            </p>
+            <span className="mt-4 inline-block text-sm font-semibold text-blue-400">
+              Compare Reviews →
             </span>
           </Link>
 

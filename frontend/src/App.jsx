@@ -15,6 +15,7 @@ import ResetPassword from "./page/ResetPassword.jsx";
 import Analytics from "./page/Analytics";
 import Refactor from "./page/Refactor";
 import OAuthCallback from "./page/OAuthCallback";
+import Comparison from "./page/Comparison";
 
 function App() {
   return (
@@ -25,7 +26,6 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
 
-        {/* GitHub OAuth Callback */}
         <Route path="/oauth/callback" element={<OAuthCallback />} />
 
         <Route path="/dashboard" element={<Dashboard />} />
@@ -37,6 +37,9 @@ function App() {
         <Route path="/profile" element={<Profile />} />
         <Route path="/analytics" element={<Analytics />} />
         <Route path="/refactor" element={<Refactor />} />
+
+        {/* Repository Comparison */}
+        <Route path="/comparison" element={<Comparison />} />
 
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
