@@ -1,0 +1,9 @@
+﻿.venv/
+venv/
+__pycache__/
+*.pyc
+.env
+.git/
+instance/
+tests/
+*.log
