@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   GitCompareArrows,
   ArrowUp,
@@ -21,28 +21,56 @@ function Comparison() {
   const [comparing, setComparing] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    fetchReviews();
-  }, []);
-
-  const fetchReviews = async () => {
+  const fetchReviews = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
 
       const response = await api.get("/history/");
-
       const reviewList = response.data.reviews || [];
+
       setReviews(reviewList);
     } catch (err) {
       setError(
         err.response?.data?.error ||
-        "Unable to load review history."
+          "Unable to load review history."
       );
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  // Load reviews when the page opens
+  useEffect(() => {
+    let active = true;
+
+    const loadReviews = async () => {
+      try {
+        const response = await api.get("/history/");
+
+        if (active) {
+          setReviews(response.data.reviews || []);
+        }
+      } catch (err) {
+        if (active) {
+          setError(
+            err.response?.data?.error ||
+              "Unable to load review history."
+          );
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadReviews();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleCompare = async (e) => {
     e.preventDefault();
@@ -73,7 +101,7 @@ function Comparison() {
     } catch (err) {
       setError(
         err.response?.data?.error ||
-        "Unable to compare the selected reviews."
+          "Unable to compare the selected reviews."
       );
     } finally {
       setComparing(false);
@@ -82,7 +110,6 @@ function Comparison() {
 
   const formatDate = (date) => {
     if (!date) return "Date unavailable";
-
     return new Date(date).toLocaleString();
   };
 
@@ -104,9 +131,11 @@ function Comparison() {
 
   const getStatusColor = (status) => {
     if (status === "improved") return "text-green-400";
+
     if (status === "regressed" || status === "decreased") {
       return "text-red-400";
     }
+
     if (status === "unchanged") return "text-slate-300";
 
     return "text-yellow-400";
@@ -136,7 +165,6 @@ function Comparison() {
   return (
     <div className="min-h-screen bg-slate-950 px-4 py-8 text-white sm:px-8">
       <div className="mx-auto max-w-6xl">
-
         {/* Header */}
         <div className="mb-8">
           <div className="flex items-center gap-3">
@@ -174,7 +202,6 @@ function Comparison() {
           ) : (
             <form onSubmit={handleCompare}>
               <div className="grid gap-5 md:grid-cols-2">
-
                 <div>
                   <label className="mb-2 block text-sm font-medium text-slate-300">
                     Previous Review
@@ -194,7 +221,8 @@ function Comparison() {
                         value={review.id}
                         disabled={String(review.id) === newReviewId}
                       >
-                        #{review.id} - {review.project?.project_name || "Code Review"}
+                        #{review.id} -{" "}
+                        {review.project?.project_name || "Code Review"}
                         {" | "}
                         Score: {review.review_score ?? "N/A"}
                         {" | "}
@@ -223,7 +251,8 @@ function Comparison() {
                         value={review.id}
                         disabled={String(review.id) === oldReviewId}
                       >
-                        #{review.id} - {review.project?.project_name || "Code Review"}
+                        #{review.id} -{" "}
+                        {review.project?.project_name || "Code Review"}
                         {" | "}
                         Score: {review.review_score ?? "N/A"}
                         {" | "}
@@ -232,26 +261,37 @@ function Comparison() {
                     ))}
                   </select>
                 </div>
-
               </div>
 
-              <button
-                type="submit"
-                disabled={comparing}
-                className="mt-6 flex items-center gap-2 rounded-lg bg-blue-600 px-6 py-3 font-semibold hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {comparing ? (
-                  <>
-                    <RefreshCw size={18} className="animate-spin" />
-                    Comparing...
-                  </>
-                ) : (
-                  <>
-                    <GitCompareArrows size={18} />
-                    Compare Reviews
-                  </>
-                )}
-              </button>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <button
+                  type="submit"
+                  disabled={comparing}
+                  className="flex items-center gap-2 rounded-lg bg-blue-600 px-6 py-3 font-semibold hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {comparing ? (
+                    <>
+                      <RefreshCw size={18} className="animate-spin" />
+                      Comparing...
+                    </>
+                  ) : (
+                    <>
+                      <GitCompareArrows size={18} />
+                      Compare Reviews
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={fetchReviews}
+                  disabled={loading}
+                  className="flex items-center gap-2 rounded-lg border border-slate-700 px-5 py-3 font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-50"
+                >
+                  <RefreshCw size={18} />
+                  Refresh Reviews
+                </button>
+              </div>
             </form>
           )}
         </section>
@@ -267,14 +307,15 @@ function Comparison() {
         {/* Comparison Results */}
         {comparison && (
           <div className="mt-8 space-y-6">
-
             {/* Overall Status */}
             <section className="rounded-xl border border-slate-800 bg-slate-900 p-6">
               <h2 className="text-xl font-semibold">
                 Overall Comparison Result
               </h2>
 
-              <div className={`mt-4 flex items-center gap-3 text-lg font-bold ${getStatusColor(comparison.overall_status)}`}>
+              <div
+                className={`mt-4 flex items-center gap-3 text-lg font-bold ${getStatusColor(comparison.overall_status)}`}
+              >
                 {getStatusIcon(comparison.overall_status)}
 
                 {comparison.overall_status === "improved"
@@ -287,7 +328,6 @@ function Comparison() {
               </div>
 
               <div className="mt-5 grid gap-4 sm:grid-cols-2">
-
                 <div className="rounded-lg bg-slate-800 p-5">
                   <p className="text-sm text-slate-400">
                     Previous Quality Score
@@ -295,7 +335,8 @@ function Comparison() {
 
                   <p className="mt-2 text-3xl font-bold">
                     {comparison.previous_review.review_score ?? "N/A"}
-                    {comparison.previous_review.review_score !== null && "/100"}
+                    {comparison.previous_review.review_score !== null &&
+                      "/100"}
                   </p>
 
                   <p className="mt-2 text-xs text-slate-400">
@@ -310,14 +351,14 @@ function Comparison() {
 
                   <p className="mt-2 text-3xl font-bold">
                     {comparison.current_review.review_score ?? "N/A"}
-                    {comparison.current_review.review_score !== null && "/100"}
+                    {comparison.current_review.review_score !== null &&
+                      "/100"}
                   </p>
 
                   <p className="mt-2 text-xs text-slate-400">
                     Review #{comparison.current_review.id}
                   </p>
                 </div>
-
               </div>
             </section>
 
@@ -365,7 +406,9 @@ function Comparison() {
                           </td>
 
                           <td className="p-3">
-                            <div className={`flex items-center gap-2 ${getStatusColor(metric.status)}`}>
+                            <div
+                              className={`flex items-center gap-2 ${getStatusColor(metric.status)}`}
+                            >
                               {getStatusIcon(metric.status)}
                               <span className="capitalize">
                                 {metric.status}
@@ -382,7 +425,6 @@ function Comparison() {
 
             {/* Findings */}
             <section className="grid gap-5 md:grid-cols-2">
-
               <div className="rounded-xl border border-red-900 bg-slate-900 p-6">
                 <h2 className="mb-2 text-xl font-semibold text-red-400">
                   New Findings
@@ -475,14 +517,12 @@ function Comparison() {
                   </ul>
                 )}
               </div>
-
             </section>
 
             <p className="text-center text-sm text-slate-500">
               Comparison is based on the selected review records
               and their stored analysis findings.
             </p>
-
           </div>
         )}
       </div>

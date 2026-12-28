@@ -63,8 +63,33 @@ function TeamWorkspaces() {
     }
   };
 
+  // Load workspaces when the page opens
   useEffect(() => {
-    loadWorkspaces();
+    let active = true;
+
+    api
+      .get("/workspaces/")
+      .then((response) => {
+        if (active) {
+          setWorkspaces(response.data.workspaces || []);
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setError(
+            err.response?.data?.error || "Unable to load workspaces."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const loadProjectData = async (workspaceId) => {

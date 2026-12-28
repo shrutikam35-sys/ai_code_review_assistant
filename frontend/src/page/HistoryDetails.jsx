@@ -21,7 +21,7 @@ function HistoryDetails() {
       } catch (err) {
         setError(
           err.response?.data?.error ||
-          "Unable to load review details."
+            "Unable to load review details."
         );
       } finally {
         setLoading(false);
@@ -59,7 +59,7 @@ function HistoryDetails() {
       link.remove();
 
       window.URL.revokeObjectURL(url);
-    } catch (err) {
+    } catch {
       setDownloadError(
         "Unable to download PDF report. Please try again."
       );
@@ -82,7 +82,11 @@ function HistoryDetails() {
         <h1 className="text-2xl font-bold">
           {error || "Review not found."}
         </h1>
-        <Link to="/history" className="mt-5 inline-block text-blue-400">
+
+        <Link
+          to="/history"
+          className="mt-5 inline-block text-blue-400"
+        >
           Back to History
         </Link>
       </div>
@@ -91,6 +95,28 @@ function HistoryDetails() {
 
   const documentation = review.documentation || {};
   const findings = review.findings || [];
+
+  const rawRating = Number(review.review_score);
+
+  const qualityRating = Number.isFinite(rawRating)
+    ? Math.round(
+        Math.max(
+          0,
+          Math.min(100, rawRating <= 10 ? rawRating * 10 : rawRating)
+        )
+      )
+    : null;
+
+  // Detect the programming language.
+  const language = (
+    review.static_report_json?.language ||
+    review.static_report_json?.code_metrics?.language ||
+    review.project?.language ||
+    fileName.split(".").pop() ||
+    ""
+  ).toLowerCase();
+
+  const isPython = language === "python" || language === "py";
 
   const aiFindings = findings.filter(
     (finding) => finding.source === "ai"
@@ -103,7 +129,6 @@ function HistoryDetails() {
   return (
     <div className="min-h-screen bg-slate-950 p-6 text-white">
       <div className="mx-auto max-w-5xl">
-
         <h1 className="text-3xl font-bold">
           Review Details
         </h1>
@@ -148,7 +173,7 @@ function HistoryDetails() {
           <p className="mt-3 text-slate-300">
             Quality Rating:
             <span className="ml-2 text-2xl font-bold text-blue-400">
-              {review.review_score ?? "N/A"}/10
+              {qualityRating !== null ? `${qualityRating}/100` : "N/A"}
             </span>
           </p>
 
@@ -157,7 +182,8 @@ function HistoryDetails() {
           </p>
 
           <p className="mt-3 text-sm text-slate-400">
-            Date: {review.created_at
+            Date:{" "}
+            {review.created_at
               ? new Date(review.created_at).toLocaleString()
               : "Not available"}
           </p>
@@ -187,7 +213,8 @@ function HistoryDetails() {
                 </p>
 
                 <p className="mt-3 text-sm text-blue-400">
-                  Suggestion: {finding.suggestion || "No suggestion available."}
+                  Suggestion:{" "}
+                  {finding.suggestion || "No suggestion available."}
                 </p>
 
                 {finding.line_number && (
@@ -210,15 +237,18 @@ function HistoryDetails() {
           </h2>
 
           <p className="mt-4 text-slate-300">
-            Pylint Score: {review.pylint_score ?? "N/A"}
+            Pylint Score:{" "}
+            {isPython ? review.pylint_score ?? "N/A" : "N/A"}
           </p>
 
           <p className="mt-3 text-slate-300">
-            Maintainability Index: {review.maintainability_index ?? "N/A"}
+            Maintainability Index:{" "}
+            {isPython ? review.maintainability_index ?? "N/A" : "N/A"}
           </p>
 
           <p className="mt-3 text-slate-300">
-            Cyclomatic Complexity: {review.cyclomatic_complexity ?? "N/A"}
+            Cyclomatic Complexity:{" "}
+            {isPython ? review.cyclomatic_complexity ?? "N/A" : "N/A"}
           </p>
 
           <p className="mt-3 text-slate-300">
@@ -226,11 +256,18 @@ function HistoryDetails() {
           </p>
 
           <p className="mt-3 text-slate-300">
-            Number of Functions: {review.num_functions ?? "N/A"}
+            Number of Functions:{" "}
+            {isPython ? review.num_functions ?? "N/A" : "N/A"}
           </p>
 
           <p className="mt-3 text-slate-300">
-            Number of Classes: {review.num_classes ?? "N/A"}
+            Number of Classes:{" "}
+            {isPython ? review.num_classes ?? "N/A" : "N/A"}
+          </p>
+
+          <p className="mt-3 text-slate-300">
+            Average Function Length:{" "}
+            {isPython ? review.avg_function_length ?? "N/A" : "N/A"}
           </p>
 
           <p className="mt-3 text-slate-300">
@@ -238,7 +275,8 @@ function HistoryDetails() {
           </p>
 
           <p className="mt-3 text-slate-300">
-            Documentation Data: {Object.keys(documentation).length} fields
+            Documentation Data:{" "}
+            {Object.keys(documentation).length} fields
           </p>
         </div>
 
@@ -248,7 +286,6 @@ function HistoryDetails() {
         >
           Back to History
         </Link>
-
       </div>
     </div>
   );

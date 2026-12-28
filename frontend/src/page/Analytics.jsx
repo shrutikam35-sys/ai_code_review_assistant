@@ -33,11 +33,28 @@ const COLORS = [
   "#06b6d4",
 ];
 
+// StatCard is declared outside Analytics to prevent
+// component recreation during rendering.
+function StatCard({ title, value, icon: Icon, color }) {
+  return (
+    <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-slate-400">{title}</p>
+        <Icon className={`h-6 w-6 ${color}`} />
+      </div>
+      <p className="mt-4 text-3xl font-bold text-white">
+        {value}
+      </p>
+    </div>
+  );
+}
+
 function Analytics() {
   const [analytics, setAnalytics] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  // Fetch analytics when the user clicks Refresh or Retry.
   const fetchAnalytics = async () => {
     try {
       setLoading(true);
@@ -48,15 +65,43 @@ function Analytics() {
     } catch (err) {
       setError(
         err.response?.data?.error ||
-        "Unable to load analytics."
+          "Unable to load analytics."
       );
     } finally {
       setLoading(false);
     }
   };
 
+  // Load analytics when the page first opens.
   useEffect(() => {
-    fetchAnalytics();
+    let active = true;
+
+    const loadAnalytics = async () => {
+      try {
+        const response = await api.get("/analytics/");
+
+        if (active) {
+          setAnalytics(response.data);
+        }
+      } catch (err) {
+        if (active) {
+          setError(
+            err.response?.data?.error ||
+              "Unable to load analytics."
+          );
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadAnalytics();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const overview = analytics?.overview || {};
@@ -80,18 +125,6 @@ function Analytics() {
     analytics?.issue_sources || {}
   ).map(([name, value]) => ({ name, value }));
 
-  const StatCard = ({ title, value, icon: Icon, color }) => (
-    <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-slate-400">{title}</p>
-        <Icon className={`h-6 w-6 ${color}`} />
-      </div>
-      <p className="mt-4 text-3xl font-bold text-white">
-        {value}
-      </p>
-    </div>
-  );
-
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-950 p-6 text-white">
@@ -103,7 +136,9 @@ function Analytics() {
   if (error) {
     return (
       <div className="min-h-screen bg-slate-950 p-6 text-white">
-        <h1 className="text-2xl font-bold">Repository Analytics</h1>
+        <h1 className="text-2xl font-bold">
+          Repository Analytics
+        </h1>
 
         <p className="mt-6 rounded-lg border border-red-800 bg-red-950 p-4 text-red-300">
           {error}
@@ -202,7 +237,10 @@ function Analytics() {
             <div className="h-80">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={scoreTrend}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="#334155"
+                  />
                   <XAxis
                     dataKey="name"
                     stroke="#94a3b8"
@@ -242,7 +280,9 @@ function Analytics() {
             </h2>
 
             {categoryData.length === 0 ? (
-              <p className="text-slate-400">No category data available.</p>
+              <p className="text-slate-400">
+                No category data available.
+              </p>
             ) : (
               <div className="h-72">
                 <ResponsiveContainer width="100%" height="100%">
@@ -275,12 +315,17 @@ function Analytics() {
             </h2>
 
             {severityData.length === 0 ? (
-              <p className="text-slate-400">No severity data available.</p>
+              <p className="text-slate-400">
+                No severity data available.
+              </p>
             ) : (
               <div className="h-72">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={severityData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      stroke="#334155"
+                    />
                     <XAxis dataKey="name" stroke="#94a3b8" />
                     <YAxis stroke="#94a3b8" />
                     <Tooltip />
@@ -294,7 +339,6 @@ function Analytics() {
               </div>
             )}
           </div>
-
         </div>
 
         {/* Issue Sources */}
@@ -304,12 +348,17 @@ function Analytics() {
           </h2>
 
           {sourceData.length === 0 ? (
-            <p className="text-slate-400">No source data available.</p>
+            <p className="text-slate-400">
+              No source data available.
+            </p>
           ) : (
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={sourceData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="#334155"
+                  />
                   <XAxis dataKey="name" stroke="#94a3b8" />
                   <YAxis stroke="#94a3b8" />
                   <Tooltip />
@@ -331,7 +380,9 @@ function Analytics() {
           </h2>
 
           {!analytics?.recent_reviews?.length ? (
-            <p className="text-slate-400">No recent reviews found.</p>
+            <p className="text-slate-400">
+              No recent reviews found.
+            </p>
           ) : (
             <div className="space-y-4">
               {analytics.recent_reviews.map((review) => (
