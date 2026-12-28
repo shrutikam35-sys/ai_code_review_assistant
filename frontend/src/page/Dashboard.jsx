@@ -17,6 +17,7 @@ import {
   BarChart3,
   WandSparkles,
   GitCompareArrows,
+  Users,
 } from "lucide-react";
 
 function Dashboard() {
@@ -85,6 +86,13 @@ function Dashboard() {
             className="flex gap-3 rounded-lg p-3 hover:bg-slate-800"
           >
             <GitCompareArrows size={20} /> Repository Comparison
+          </Link>
+
+          <Link
+            to="/workspaces"
+            className="flex gap-3 rounded-lg p-3 hover:bg-slate-800"
+          >
+            <Users size={20} /> Team Workspaces
           </Link>
 
           <Link
@@ -239,6 +247,22 @@ function Dashboard() {
             </p>
             <span className="mt-4 inline-block text-sm font-semibold text-blue-400">
               Compare Reviews →
+            </span>
+          </Link>
+
+          {/* Team Workspaces */}
+          <Link
+            to="/workspaces"
+            className="rounded-xl border border-slate-800 bg-slate-900 p-6 transition hover:border-indigo-500 hover:bg-slate-800"
+          >
+            <Users className="mb-4 text-indigo-400" size={28} />
+            <h3 className="font-semibold">Team Workspaces</h3>
+            <p className="mt-2 text-sm text-slate-400">
+              Create collaborative workspaces, invite developers
+              and manage team members.
+            </p>
+            <span className="mt-4 inline-block text-sm font-semibold text-indigo-400">
+              Manage Workspaces →
             </span>
           </Link>
 

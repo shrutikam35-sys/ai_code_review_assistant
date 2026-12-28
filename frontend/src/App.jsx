@@ -16,6 +16,8 @@ import Analytics from "./page/Analytics";
 import Refactor from "./page/Refactor";
 import OAuthCallback from "./page/OAuthCallback";
 import Comparison from "./page/Comparison";
+import TeamWorkspaces from "./page/TeamWorkspaces";
+import WorkspaceInvitationAccept from "./page/WorkspaceInvitationAccept";
 
 function App() {
   return (
@@ -38,8 +40,13 @@ function App() {
         <Route path="/analytics" element={<Analytics />} />
         <Route path="/refactor" element={<Refactor />} />
 
-        {/* Repository Comparison */}
         <Route path="/comparison" element={<Comparison />} />
+        <Route path="/workspaces" element={<TeamWorkspaces />} />
+
+        <Route
+          path="/workspace-invitations/accept"
+          element={<WorkspaceInvitationAccept />}
+        />
 
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />

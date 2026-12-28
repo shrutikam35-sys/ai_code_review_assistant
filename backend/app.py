@@ -18,7 +18,7 @@ from routes.report import report_bp
 from routes.analytics import analytics_bp
 from routes.refactor import refactor_bp
 from routes.comparison import comparison_bp
-
+from routes.workspaces import workspaces_bp
 def create_app(config_class=Config) -> Flask:
     app = Flask(__name__)
     app.config.from_object(config_class)
@@ -154,6 +154,7 @@ def create_app(config_class=Config) -> Flask:
     app.register_blueprint(analytics_bp)
     app.register_blueprint(refactor_bp)
     app.register_blueprint(comparison_bp)
+    app.register_blueprint(workspaces_bp)
     # Create tables automatically
     with app.app_context():
         db.create_all()
