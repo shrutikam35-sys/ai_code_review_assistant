@@ -73,37 +73,45 @@ def normalize_text(value):
 def get_issue_type(issue):
     """Identify common issues reported by different analyzers."""
 
-    text = normalize_text(
-        issue.get("title", "") + " " +
-        issue.get("description", "")
-    )
+    title = normalize_text(issue.get("title", ""))
+    description = normalize_text(issue.get("description", ""))
+    text = f"{title} {description}"
 
-    if (
-        "final newline" in text
-        or "missing final newline" in text
-        or "missing-final-newline" in text
-    ):
+    # Missing final newline
+    if "final newline" in text:
         return "missing_final_newline"
 
-    if (
-        "function docstring" in text
-        or "function or method docstring" in text
-        or "missing-function-docstr" in text
-    ):
-        return "missing_function_docstring"
-
+    # Missing module docstring
     if (
         "module docstring" in text
-        or "module-level docstring" in text
-        or "missing-module-docstring" in text
+        or "module level docstring" in text
+        or "missing module docstr" in text
     ):
         return "missing_module_docstring"
 
+    # Missing class docstring
     if (
         "class docstring" in text
-        or "missing-class-docstring" in text
+        or "missing class docstr" in text
     ):
         return "missing_class_docstring"
+
+    # Missing function or method docstring
+    if (
+        "function docstring" in text
+        or "function or method docstring" in text
+        or "function docstr" in text
+        or "missing docstring for" in text
+        or "lacks a docstring" in text
+        or "does not have a docstring" in text
+        or "without a docstring" in text
+        or "missing function docstr" in text
+    ):
+        return "missing_function_docstring"
+
+    # Too few public methods
+    if "too few public methods" in text:
+        return "too_few_public_methods"
 
     return None
 
@@ -111,8 +119,21 @@ def get_issue_type(issue):
 def are_duplicates(first, second):
     """Check whether two findings describe the same issue."""
 
-    first_line = first.get("line", 0)
-    second_line = second.get("line", 0)
+    first_line = first.get(
+        "line",
+        first.get("line_number", 0)
+    )
+
+    second_line = second.get(
+        "line",
+        second.get("line_number", 0)
+    )
+
+    try:
+        first_line = int(first_line or 0)
+        second_line = int(second_line or 0)
+    except (TypeError, ValueError):
+        return False
 
     if first_line != second_line:
         return False
@@ -120,21 +141,23 @@ def are_duplicates(first, second):
     first_type = get_issue_type(first)
     second_type = get_issue_type(second)
 
-    if first_type and second_type:
-        return first_type == second_type
-
-    return False
+    return (
+        first_type is not None
+        and first_type == second_type
+    )
 
 
 def remove_duplicate_findings(issues):
-    """Prioritize AI findings and remove recognized duplicates."""
+    """Keep detailed AI findings and remove matching static warnings."""
 
     unique_issues = []
 
+    # Prioritize AI findings over static analyzer warnings.
     sorted_issues = sorted(
         issues,
         key=lambda item: (
-            0 if item.get("source") == "ai" else 1
+            0 if str(item.get("source", "")).lower() == "ai"
+            else 1
         )
     )
 
@@ -208,6 +231,7 @@ def generate_pdf_report(review_data, report_folder):
 
     story = []
 
+    # Report title
     story.append(
         Paragraph("AI Code Review Report", title_style)
     )
@@ -242,7 +266,7 @@ def generate_pdf_report(review_data, report_folder):
 
     story.append(Spacer(1, 12))
 
-    # Quality rating out of 100
+    # Quality rating
     quality = normalize_quality_rating(
         review_data.get("quality_rating")
     )
