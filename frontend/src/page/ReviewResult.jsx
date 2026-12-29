@@ -22,6 +22,11 @@ function ReviewResult() {
   const staticAnalysis = review.static_analysis || {};
 
   const score = Number(review.code_quality_score ?? 0);
+  const aiRating = Number(ai.quality_rating);
+
+  const validAiRating = Number.isFinite(aiRating)
+    ? Math.max(0, Math.min(100, aiRating))
+    : null;
 
   const getQualityStatus = (value) => {
     if (value >= 85) return "Excellent";
@@ -49,8 +54,9 @@ function ReviewResult() {
           File: {review.filename}
         </p>
 
-        {/* Code Quality Score */}
+        {/* Overall Code Quality Score */}
         <div className="mt-8 rounded-xl border border-slate-800 bg-slate-900 p-6">
+
           <h2 className="text-xl font-semibold">
             Overall Code Quality Score
           </h2>
@@ -58,12 +64,15 @@ function ReviewResult() {
           <div className="mt-5 flex flex-wrap items-center gap-6">
 
             <div className="flex h-32 w-32 flex-col items-center justify-center rounded-full border-4 border-blue-500">
+
               <p className={`text-4xl font-bold ${getScoreColor(score)}`}>
                 {review.code_quality_score ?? "N/A"}
               </p>
+
               <p className="text-sm text-slate-400">
                 / 100
               </p>
+
             </div>
 
             <div>
@@ -77,19 +86,35 @@ function ReviewResult() {
                 Overall score based on static analysis and AI review.
               </p>
             </div>
+
           </div>
 
           {/* AI Quality Rating */}
           <div className="mt-8 border-t border-slate-700 pt-5">
+
             <h2 className="text-lg font-semibold">
               AI Quality Rating
             </h2>
 
-            <p className="mt-2 text-3xl font-bold text-blue-400">
-              {ai.quality_rating ?? "N/A"}/10
+            <p className={`mt-2 text-3xl font-bold ${
+              validAiRating !== null
+                ? getScoreColor(validAiRating)
+                : "text-slate-400"
+            }`}>
+              {validAiRating !== null
+                ? `${(validAiRating / 10).toFixed(1)}/10`
+                : "N/A"}
             </p>
+
+            {validAiRating !== null && (
+              <p className={`mt-1 font-semibold ${getScoreColor(validAiRating)}`}>
+                {getQualityStatus(validAiRating)}
+              </p>
+            )}
+
           </div>
 
+          {/* Overall Summary */}
           <h2 className="mt-6 font-semibold">
             Overall Summary
           </h2>
@@ -97,6 +122,7 @@ function ReviewResult() {
           <p className="mt-2 text-slate-300">
             {ai.overall_summary || "No summary available."}
           </p>
+
         </div>
 
         {/* Analysis Details */}
@@ -104,6 +130,7 @@ function ReviewResult() {
 
           {/* AI Issues */}
           <div className="rounded-xl border border-slate-800 bg-slate-900 p-6">
+
             <h2 className="text-lg font-semibold">
               AI Detected Issues
             </h2>
@@ -132,10 +159,12 @@ function ReviewResult() {
                 No AI issues reported.
               </p>
             )}
+
           </div>
 
           {/* Static Analysis */}
           <div className="rounded-xl border border-slate-800 bg-slate-900 p-6">
+
             <h2 className="text-lg font-semibold">
               Static Analysis
             </h2>
@@ -152,11 +181,14 @@ function ReviewResult() {
               Complexity analysis:{" "}
               {staticAnalysis.radon?.complexity?.length ?? 0} blocks
             </p>
+
           </div>
+
         </div>
 
         {/* Navigation */}
         <div className="mt-8 flex flex-wrap gap-4">
+
           <Link
             to="/review"
             className="rounded-lg bg-blue-600 px-5 py-3 font-semibold"
@@ -170,6 +202,7 @@ function ReviewResult() {
           >
             Back to Dashboard
           </Link>
+
         </div>
 
       </div>
