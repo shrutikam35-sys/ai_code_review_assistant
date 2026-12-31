@@ -20,6 +20,7 @@ from models.token_blocklist import TokenBlocklist
 from models.user import User
 from utils.validators import is_valid_email, validate_password
 
+
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
 
@@ -119,7 +120,6 @@ def github_callback():
                 "error": "Unable to retrieve GitHub account ID."
             }), 400
 
-        # Get verified GitHub email addresses
         email_response = github.get("user/emails")
         email_response.raise_for_status()
         emails = email_response.json()
@@ -148,13 +148,11 @@ def github_callback():
                 "error": "GitHub returned an invalid email address."
             }), 400
 
-        # Find an existing account by GitHub ID
         user = User.query.filter_by(
             github_id=github_id
         ).first()
 
         if not user:
-            # Link an existing account using verified email
             user = User.query.filter_by(
                 email=email
             ).first()
@@ -171,7 +169,6 @@ def github_callback():
                 user.github_id = github_id
 
             else:
-                # Create a new GitHub user
                 name = (
                     github_user.get("name")
                     or github_user.get("login")
@@ -184,7 +181,6 @@ def github_callback():
                     github_id=github_id,
                 )
 
-                # Generate a random password for OAuth-only accounts
                 user.set_password(secrets.token_urlsafe(48))
 
                 db.session.add(user)
@@ -202,7 +198,6 @@ def github_callback():
             .rstrip("/")
         )
 
-        # Send JWT in URL fragment rather than query parameters
         return redirect(
             f"{frontend_url}/oauth/callback"
             f"#access_token={quote(access_token)}"
@@ -238,10 +233,14 @@ def register():
     password = data.get("password") or ""
 
     if not name or len(name) < 2:
-        return jsonify({"error": "Name must be at least 2 characters long."}), 400
+        return jsonify({
+            "error": "Name must be at least 2 characters long."
+        }), 400
 
     if not is_valid_email(email):
-        return jsonify({"error": "Please provide a valid email address."}), 400
+        return jsonify({
+            "error": "Please provide a valid email address."
+        }), 400
 
     pw_error = validate_password(password)
 
@@ -249,7 +248,9 @@ def register():
         return jsonify({"error": pw_error}), 400
 
     if User.query.filter_by(email=email).first():
-        return jsonify({"error": "An account with this email already exists."}), 409
+        return jsonify({
+            "error": "An account with this email already exists."
+        }), 409
 
     user = User(name=name, email=email)
     user.set_password(password)
@@ -257,16 +258,15 @@ def register():
     db.session.add(user)
     db.session.commit()
 
-    access_token = create_access_token(identity=str(user.id))
-
-    return (
-        jsonify({
-            "message": "Registration successful.",
-            "access_token": access_token,
-            "user": user.to_dict(),
-        }),
-        201,
+    access_token = create_access_token(
+        identity=str(user.id)
     )
+
+    return jsonify({
+        "message": "Registration successful.",
+        "access_token": access_token,
+        "user": user.to_dict(),
+    }), 201
 
 
 # ---------------- LOGIN ----------------
@@ -279,14 +279,20 @@ def login():
     password = data.get("password") or ""
 
     if not email or not password:
-        return jsonify({"error": "Email and password are required."}), 400
+        return jsonify({
+            "error": "Email and password are required."
+        }), 400
 
     user = User.query.filter_by(email=email).first()
 
     if not user or not user.check_password(password):
-        return jsonify({"error": "Invalid email or password."}), 401
+        return jsonify({
+            "error": "Invalid email or password."
+        }), 401
 
-    access_token = create_access_token(identity=str(user.id))
+    access_token = create_access_token(
+        identity=str(user.id)
+    )
 
     return jsonify({
         "message": "Login successful.",
@@ -306,7 +312,9 @@ def logout():
         db.session.add(TokenBlocklist(jti=jti))
         db.session.commit()
 
-    return jsonify({"message": "Logged out successfully."})
+    return jsonify({
+        "message": "Logged out successfully."
+    })
 
 
 # ---------------- PROFILE ----------------
@@ -317,9 +325,13 @@ def get_profile():
     user = _get_current_user()
 
     if not user:
-        return jsonify({"error": "User not found."}), 404
+        return jsonify({
+            "error": "User not found."
+        }), 404
 
-    return jsonify({"user": user.to_dict()})
+    return jsonify({
+        "user": user.to_dict()
+    })
 
 
 @auth_bp.put("/profile")
@@ -328,7 +340,9 @@ def update_profile():
     user = _get_current_user()
 
     if not user:
-        return jsonify({"error": "User not found."}), 404
+        return jsonify({
+            "error": "User not found."
+        }), 404
 
     data = request.get_json(silent=True) or {}
 
@@ -341,7 +355,9 @@ def update_profile():
         cleaned_name = name.strip()
 
         if len(cleaned_name) < 2:
-            return jsonify({"error": "Name must be at least 2 characters long."}), 400
+            return jsonify({
+                "error": "Name must be at least 2 characters long."
+            }), 400
 
         user.name = cleaned_name
 
@@ -349,7 +365,9 @@ def update_profile():
         cleaned_email = email.strip().lower()
 
         if not is_valid_email(cleaned_email):
-            return jsonify({"error": "Please provide a valid email address."}), 400
+            return jsonify({
+                "error": "Please provide a valid email address."
+            }), 400
 
         existing = User.query.filter(
             User.email == cleaned_email,
@@ -357,18 +375,27 @@ def update_profile():
         ).first()
 
         if existing:
-            return jsonify({"error": "That email is already in use."}), 409
+            return jsonify({
+                "error": "That email is already in use."
+            }), 409
 
         user.email = cleaned_email
 
     if new_password:
-        if not current_password or not user.check_password(current_password):
-            return jsonify({"error": "Current password is incorrect."}), 400
+        if (
+            not current_password
+            or not user.check_password(current_password)
+        ):
+            return jsonify({
+                "error": "Current password is incorrect."
+            }), 400
 
         pw_error = validate_password(new_password)
 
         if pw_error:
-            return jsonify({"error": pw_error}), 400
+            return jsonify({
+                "error": pw_error
+            }), 400
 
         user.set_password(new_password)
 
@@ -380,6 +407,50 @@ def update_profile():
     })
 
 
+# ---------------- THEME PREFERENCE ----------------
+
+@auth_bp.put("/theme")
+@jwt_required()
+def update_theme():
+    """Save the logged-in user's theme preference."""
+
+    user = _get_current_user()
+
+    if not user:
+        return jsonify({
+            "error": "User not found."
+        }), 404
+
+    data = request.get_json(silent=True) or {}
+
+    theme = (data.get("theme") or "").strip().lower()
+
+    if theme not in ("light", "dark"):
+        return jsonify({
+            "error": "Theme must be either light or dark."
+        }), 400
+
+    try:
+        user.theme = theme
+        db.session.commit()
+
+        return jsonify({
+            "message": "Theme preference saved successfully.",
+            "theme": user.theme,
+        }), 200
+
+    except Exception:
+        db.session.rollback()
+
+        current_app.logger.exception(
+            "Failed to update user theme."
+        )
+
+        return jsonify({
+            "error": "Unable to save theme preference."
+        }), 500
+
+
 # ---------------- FORGOT PASSWORD ----------------
 
 @auth_bp.post("/forgot-password")
@@ -389,12 +460,17 @@ def forgot_password():
     email = (data.get("email") or "").strip().lower()
 
     if not is_valid_email(email):
-        return jsonify({"error": "Please provide a valid email address."}), 400
+        return jsonify({
+            "error": "Please provide a valid email address."
+        }), 400
 
     user = User.query.filter_by(email=email).first()
 
     response_payload = {
-        "message": "If an account exists for that email, a password reset link has been sent."
+        "message": (
+            "If an account exists for that email, "
+            "a password reset link has been sent."
+        )
     }
 
     if not user:
@@ -407,8 +483,9 @@ def forgot_password():
     )
 
     user.reset_token = token
-    user.reset_token_expires_at = datetime.now(timezone.utc) + timedelta(
-        minutes=ttl_minutes
+    user.reset_token_expires_at = (
+        datetime.now(timezone.utc)
+        + timedelta(minutes=ttl_minutes)
     )
 
     db.session.commit()
@@ -427,7 +504,9 @@ def forgot_password():
             .rstrip("/")
         )
 
-        reset_link = f"{frontend_url}/reset-password?token={token}"
+        reset_link = (
+            f"{frontend_url}/reset-password?token={token}"
+        )
 
         _send_reset_email(
             recipient=user.email,
@@ -463,22 +542,32 @@ def reset_password():
     new_password = data.get("new_password") or ""
 
     if not token:
-        return jsonify({"error": "Reset token is required."}), 400
+        return jsonify({
+            "error": "Reset token is required."
+        }), 400
 
     pw_error = validate_password(new_password)
 
     if pw_error:
-        return jsonify({"error": pw_error}), 400
+        return jsonify({
+            "error": pw_error
+        }), 400
 
-    user = User.query.filter_by(reset_token=token).first()
+    user = User.query.filter_by(
+        reset_token=token
+    ).first()
 
     if not user or not user.reset_token_expires_at:
-        return jsonify({"error": "Invalid or expired reset token."}), 400
+        return jsonify({
+            "error": "Invalid or expired reset token."
+        }), 400
 
     expires_at = user.reset_token_expires_at
 
     if expires_at.tzinfo is None:
-        expires_at = expires_at.replace(tzinfo=timezone.utc)
+        expires_at = expires_at.replace(
+            tzinfo=timezone.utc
+        )
 
     if datetime.now(timezone.utc) > expires_at:
         user.reset_token = None
@@ -487,7 +576,10 @@ def reset_password():
         db.session.commit()
 
         return jsonify({
-            "error": "Reset token has expired. Please request a new one."
+            "error": (
+                "Reset token has expired. "
+                "Please request a new one."
+            )
         }), 400
 
     user.set_password(new_password)
@@ -498,5 +590,8 @@ def reset_password():
     db.session.commit()
 
     return jsonify({
-        "message": "Password has been reset successfully. You can now log in."
+        "message": (
+            "Password has been reset successfully. "
+            "You can now log in."
+        )
     })

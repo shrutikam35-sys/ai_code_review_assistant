@@ -1,13 +1,53 @@
+
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>frontend</title>
+
+    <meta
+      name="theme-color"
+      content="#020617"
+    />
+
+    <title>AI Code Review Assistant</title>
+
+    <!-- Apply saved theme before React loads -->
+    <script>
+      (function () {
+        let savedTheme = "dark";
+
+        try {
+          const storedTheme = localStorage.getItem("theme");
+
+          if (
+            storedTheme === "light" ||
+            storedTheme === "dark"
+          ) {
+            savedTheme = storedTheme;
+          }
+        } catch (error) {
+          savedTheme = "dark";
+        }
+
+        document.documentElement.setAttribute(
+          "data-theme",
+          savedTheme
+        );
+
+        document.documentElement.style.colorScheme =
+          savedTheme;
+      })();
+    </script>
   </head>
+
   <body>
     <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
+
+    <script
+      type="module"
+      src="/src/main.jsx"
+    ></script>
   </body>
 </html>

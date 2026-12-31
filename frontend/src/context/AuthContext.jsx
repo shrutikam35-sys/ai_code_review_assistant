@@ -1,5 +1,11 @@
 
-import { createContext, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
+
 import api from "../services/api";
 
 const AuthContext = createContext(null);
@@ -19,9 +25,14 @@ export function AuthProvider({ children }) {
 
       try {
         const response = await api.get("/auth/me");
+
         setUser(response.data.user || null);
       } catch (error) {
-        console.error("Unable to restore user session:", error);
+        console.error(
+          "Unable to restore user session:",
+          error
+        );
+
         localStorage.removeItem("access_token");
         setUser(null);
       } finally {
@@ -36,14 +47,21 @@ export function AuthProvider({ children }) {
     setLoading(true);
 
     try {
-      const response = await api.post("/auth/login", credentials);
+      const response = await api.post(
+        "/auth/login",
+        credentials
+      );
+
       const token = response.data.access_token;
 
       if (!token) {
-        throw new Error("Login token was not received.");
+        throw new Error(
+          "Login token was not received."
+        );
       }
 
       localStorage.setItem("access_token", token);
+
       setUser(response.data.user || null);
 
       return response.data;
@@ -54,7 +72,9 @@ export function AuthProvider({ children }) {
 
   const loginWithOAuthToken = async (token) => {
     if (!token) {
-      throw new Error("Authentication token is missing.");
+      throw new Error(
+        "Authentication token is missing."
+      );
     }
 
     setLoading(true);
@@ -63,12 +83,14 @@ export function AuthProvider({ children }) {
       localStorage.setItem("access_token", token);
 
       const response = await api.get("/auth/me");
+
       setUser(response.data.user || null);
 
       return response.data;
     } catch (error) {
       localStorage.removeItem("access_token");
       setUser(null);
+
       throw error;
     } finally {
       setLoading(false);
@@ -92,6 +114,7 @@ export function AuthProvider({ children }) {
         login,
         loginWithOAuthToken,
         logout,
+        setUser,
       }}
     >
       {children}
@@ -101,5 +124,13 @@ export function AuthProvider({ children }) {
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
-  return useContext(AuthContext);
+  const context = useContext(AuthContext);
+
+  if (!context) {
+    throw new Error(
+      "useAuth must be used inside AuthProvider"
+    );
+  }
+
+  return context;
 }
