@@ -13,28 +13,57 @@ function History() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [severityFilter, setSeverityFilter] = useState("all");
 
+  // Fetch review history when the page opens.
   useEffect(() => {
-    const fetchHistory = async () => {
+    let cancelled = false;
+
+    const loadHistory = async () => {
       try {
         const response = await api.get("/history/");
-        setReviews(response.data.reviews || []);
+
+        if (!cancelled) {
+          setReviews(response.data.reviews || []);
+          setError("");
+        }
       } catch (err) {
-        setError(
-          err.response?.data?.error ||
-          "Unable to load review history."
-        );
+        if (!cancelled) {
+          setError(
+            err.response?.data?.error ||
+              "Unable to load review history."
+          );
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
 
-    fetchHistory();
+    loadHistory();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  // Delete an individual review
-  const handleDelete = async (reviewId, fileName) => {
+  // Format quality rating
+  const formatQualityRating = (value) => {
+    const rating = Number(value);
+
+    if (!Number.isFinite(rating) || rating < 0 || rating > 100) {
+      return "N/A";
+    }
+
+    const normalizedRating =
+      rating <= 10 ? rating * 10 : rating;
+
+    return `${Math.round(normalizedRating)}/100`;
+  };
+
+  // Delete review and fetch updated sequential numbers
+  const handleDelete = async (reviewId, reviewNumber, fileName) => {
     const confirmed = window.confirm(
-      `Are you sure you want to delete "${fileName}" (Review ID: ${reviewId})? This action cannot be undone.`
+      `Are you sure you want to delete "${fileName}" (Review Number: ${reviewNumber})? This action cannot be undone.`
     );
 
     if (!confirmed) return;
@@ -45,15 +74,14 @@ function History() {
     try {
       await api.delete(`/history/${reviewId}`);
 
-      setReviews((previousReviews) =>
-        previousReviews.filter(
-          (review) => (review.id || review.review_id) !== reviewId
-        )
-      );
+      // Reload history so the backend returns recalculated numbers
+      const response = await api.get("/history/");
+
+      setReviews(response.data.reviews || []);
     } catch (err) {
       setError(
         err.response?.data?.error ||
-        "Unable to delete this review. Please try again."
+          "Unable to delete this review. Please try again."
       );
     } finally {
       setDeletingId(null);
@@ -63,7 +91,7 @@ function History() {
   // Search and filter reviews
   const filteredReviews = useMemo(() => {
     return reviews.filter((review) => {
-      const reviewId = review.id || review.review_id;
+      const reviewNumber = review.review_number;
 
       const fileName =
         review.project?.project_name ||
@@ -73,7 +101,7 @@ function History() {
       const searchText = [
         fileName,
         review.summary || "",
-        reviewId || "",
+        reviewNumber ?? "",
       ].join(" ").toLowerCase();
 
       const matchesSearch = searchText.includes(
@@ -131,7 +159,7 @@ function History() {
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search filename, ID, summary..."
+                placeholder="Search filename, review number, summary..."
                 className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none focus:border-blue-500"
               />
             </div>
@@ -210,7 +238,8 @@ function History() {
         )}
 
         {/* No Matching Results */}
-        {!loading && !error &&
+        {!loading &&
+          !error &&
           reviews.length > 0 &&
           filteredReviews.length === 0 && (
             <div className="mt-8 rounded-xl border border-slate-800 bg-slate-900 p-6 text-center">
@@ -232,6 +261,7 @@ function History() {
           <div className="mt-8 space-y-4">
             {filteredReviews.map((review) => {
               const reviewId = review.id || review.review_id;
+              const reviewNumber = review.review_number ?? "N/A";
 
               const fileName =
                 review.project?.project_name ||
@@ -254,11 +284,11 @@ function History() {
                   </p>
 
                   <p className="mt-2 text-sm text-slate-400">
-                    Quality Rating: {review.review_score ?? "N/A"}/10
+                    Quality Rating: {formatQualityRating(review.review_score)}
                   </p>
 
                   <p className="mt-2 text-sm text-slate-400">
-                    Review ID: {reviewId}
+                    Review Number: {reviewNumber}
                   </p>
 
                   <p className="mt-2 text-sm text-slate-400">
@@ -283,7 +313,9 @@ function History() {
                     </Link>
 
                     <button
-                      onClick={() => handleDelete(reviewId, fileName)}
+                      onClick={() =>
+                        handleDelete(reviewId, reviewNumber, fileName)
+                      }
                       disabled={deletingId !== null}
                       className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
                     >

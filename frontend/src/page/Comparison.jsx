@@ -26,12 +26,47 @@ function Comparison() {
   const [comparing, setComparing] = useState(false);
   const [error, setError] = useState("");
 
+  // Load review history when the page opens.
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadReviews = async () => {
+      try {
+        const response = await api.get("/history/");
+
+        if (!cancelled) {
+          setReviews(response.data.reviews || []);
+          setError("");
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err.response?.data?.error ||
+              "Unable to load review history."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadReviews();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Refresh review history manually.
   const fetchReviews = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
 
       const response = await api.get("/history/");
+
       setReviews(response.data.reviews || []);
     } catch (err) {
       setError(
@@ -42,10 +77,6 @@ function Comparison() {
       setLoading(false);
     }
   }, []);
-
-  useEffect(() => {
-    fetchReviews();
-  }, [fetchReviews]);
 
   const handleCompare = async (e) => {
     e.preventDefault();
