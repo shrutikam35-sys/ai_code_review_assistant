@@ -1,9 +1,12 @@
 
 import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+
 import {
   GitCompareArrows,
   ArrowUp,
   ArrowDown,
+  ArrowLeft,
   Minus,
   AlertCircle,
   CheckCircle,
@@ -13,6 +16,8 @@ import {
 import api from "../services/api";
 
 function Comparison() {
+  const navigate = useNavigate();
+
   const [reviews, setReviews] = useState([]);
   const [oldReviewId, setOldReviewId] = useState("");
   const [newReviewId, setNewReviewId] = useState("");
@@ -27,9 +32,7 @@ function Comparison() {
       setError("");
 
       const response = await api.get("/history/");
-      const reviewList = response.data.reviews || [];
-
-      setReviews(reviewList);
+      setReviews(response.data.reviews || []);
     } catch (err) {
       setError(
         err.response?.data?.error ||
@@ -40,37 +43,9 @@ function Comparison() {
     }
   }, []);
 
-  // Load reviews when the page opens
   useEffect(() => {
-    let active = true;
-
-    const loadReviews = async () => {
-      try {
-        const response = await api.get("/history/");
-
-        if (active) {
-          setReviews(response.data.reviews || []);
-        }
-      } catch (err) {
-        if (active) {
-          setError(
-            err.response?.data?.error ||
-              "Unable to load review history."
-          );
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
-    };
-
-    loadReviews();
-
-    return () => {
-      active = false;
-    };
-  }, []);
+    fetchReviews();
+  }, [fetchReviews]);
 
   const handleCompare = async (e) => {
     e.preventDefault();
@@ -152,19 +127,36 @@ function Comparison() {
   };
 
   const renderMetricValue = (value) => {
-    if (value === null || value === undefined) {
-      return "N/A";
-    }
-
+    if (value === null || value === undefined) return "N/A";
     return Number(value).toFixed(2);
   };
 
   const getFindingKey = (finding, index) =>
     `${finding.issue}-${finding.severity}-${index}`;
 
+  const getReviewNumber = (databaseId) => {
+    const selectedReview = reviews.find(
+      (review) =>
+        String(review.id || review.review_id) === String(databaseId)
+    );
+
+    return selectedReview?.review_number ?? "N/A";
+  };
+
   return (
     <div className="min-h-screen bg-slate-950 px-4 py-8 text-white sm:px-8">
       <div className="mx-auto max-w-6xl">
+
+        {/* Back to Dashboard */}
+        <button
+          type="button"
+          onClick={() => navigate("/dashboard")}
+          className="mb-6 flex items-center gap-2 rounded-lg border border-slate-700 px-4 py-2 text-sm font-medium text-slate-300 transition hover:border-blue-500 hover:bg-slate-800 hover:text-white"
+        >
+          <ArrowLeft size={18} />
+          Back to Dashboard
+        </button>
+
         {/* Header */}
         <div className="mb-8">
           <div className="flex items-center gap-3">
@@ -202,6 +194,8 @@ function Comparison() {
           ) : (
             <form onSubmit={handleCompare}>
               <div className="grid gap-5 md:grid-cols-2">
+
+                {/* Previous Review */}
                 <div>
                   <label className="mb-2 block text-sm font-medium text-slate-300">
                     Previous Review
@@ -215,23 +209,28 @@ function Comparison() {
                   >
                     <option value="">Select previous review</option>
 
-                    {reviews.map((review) => (
-                      <option
-                        key={review.id}
-                        value={review.id}
-                        disabled={String(review.id) === newReviewId}
-                      >
-                        #{review.id} -{" "}
-                        {review.project?.project_name || "Code Review"}
-                        {" | "}
-                        Score: {review.review_score ?? "N/A"}
-                        {" | "}
-                        {formatDate(review.created_at)}
-                      </option>
-                    ))}
+                    {reviews.map((review) => {
+                      const reviewId = review.id || review.review_id;
+
+                      return (
+                        <option
+                          key={reviewId}
+                          value={reviewId}
+                          disabled={String(reviewId) === newReviewId}
+                        >
+                          Review #{review.review_number ?? "N/A"} -{" "}
+                          {review.project?.project_name || "Code Review"}
+                          {" | "}
+                          Score: {review.review_score ?? "N/A"}
+                          {" | "}
+                          {formatDate(review.created_at)}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
 
+                {/* Current Review */}
                 <div>
                   <label className="mb-2 block text-sm font-medium text-slate-300">
                     Current Review
@@ -245,20 +244,24 @@ function Comparison() {
                   >
                     <option value="">Select current review</option>
 
-                    {reviews.map((review) => (
-                      <option
-                        key={review.id}
-                        value={review.id}
-                        disabled={String(review.id) === oldReviewId}
-                      >
-                        #{review.id} -{" "}
-                        {review.project?.project_name || "Code Review"}
-                        {" | "}
-                        Score: {review.review_score ?? "N/A"}
-                        {" | "}
-                        {formatDate(review.created_at)}
-                      </option>
-                    ))}
+                    {reviews.map((review) => {
+                      const reviewId = review.id || review.review_id;
+
+                      return (
+                        <option
+                          key={reviewId}
+                          value={reviewId}
+                          disabled={String(reviewId) === oldReviewId}
+                        >
+                          Review #{review.review_number ?? "N/A"} -{" "}
+                          {review.project?.project_name || "Code Review"}
+                          {" | "}
+                          Score: {review.review_score ?? "N/A"}
+                          {" | "}
+                          {formatDate(review.created_at)}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
               </div>
@@ -307,6 +310,7 @@ function Comparison() {
         {/* Comparison Results */}
         {comparison && (
           <div className="mt-8 space-y-6">
+
             {/* Overall Status */}
             <section className="rounded-xl border border-slate-800 bg-slate-900 p-6">
               <h2 className="text-xl font-semibold">
@@ -335,12 +339,11 @@ function Comparison() {
 
                   <p className="mt-2 text-3xl font-bold">
                     {comparison.previous_review.review_score ?? "N/A"}
-                    {comparison.previous_review.review_score !== null &&
-                      "/100"}
+                    {comparison.previous_review.review_score !== null && "/100"}
                   </p>
 
                   <p className="mt-2 text-xs text-slate-400">
-                    Review #{comparison.previous_review.id}
+                    Review #{getReviewNumber(comparison.previous_review.id)}
                   </p>
                 </div>
 
@@ -351,12 +354,11 @@ function Comparison() {
 
                   <p className="mt-2 text-3xl font-bold">
                     {comparison.current_review.review_score ?? "N/A"}
-                    {comparison.current_review.review_score !== null &&
-                      "/100"}
+                    {comparison.current_review.review_score !== null && "/100"}
                   </p>
 
                   <p className="mt-2 text-xs text-slate-400">
-                    Review #{comparison.current_review.id}
+                    Review #{getReviewNumber(comparison.current_review.id)}
                   </p>
                 </div>
               </div>
@@ -383,10 +385,7 @@ function Comparison() {
                   <tbody>
                     {Object.entries(comparison.metrics).map(
                       ([key, metric]) => (
-                        <tr
-                          key={key}
-                          className="border-b border-slate-800"
-                        >
+                        <tr key={key} className="border-b border-slate-800">
                           <td className="p-3 font-medium">
                             {metricLabels[key] || key}
                           </td>
@@ -406,9 +405,7 @@ function Comparison() {
                           </td>
 
                           <td className="p-3">
-                            <div
-                              className={`flex items-center gap-2 ${getStatusColor(metric.status)}`}
-                            >
+                            <div className={`flex items-center gap-2 ${getStatusColor(metric.status)}`}>
                               {getStatusIcon(metric.status)}
                               <span className="capitalize">
                                 {metric.status}
@@ -425,6 +422,8 @@ function Comparison() {
 
             {/* Findings */}
             <section className="grid gap-5 md:grid-cols-2">
+
+              {/* New Findings */}
               <div className="rounded-xl border border-red-900 bg-slate-900 p-6">
                 <h2 className="mb-2 text-xl font-semibold text-red-400">
                   New Findings
@@ -446,32 +445,29 @@ function Comparison() {
                   </p>
                 ) : (
                   <ul className="space-y-3">
-                    {comparison.findings.new_findings.map(
-                      (finding, index) => (
-                        <li
-                          key={getFindingKey(finding, index)}
-                          className="rounded-lg bg-slate-800 p-3"
-                        >
-                          <p className="font-medium">
-                            {finding.issue}
-                          </p>
+                    {comparison.findings.new_findings.map((finding, index) => (
+                      <li
+                        key={getFindingKey(finding, index)}
+                        className="rounded-lg bg-slate-800 p-3"
+                      >
+                        <p className="font-medium">{finding.issue}</p>
 
-                          <p className="mt-1 text-xs capitalize text-red-300">
-                            {finding.severity} · {finding.category}
-                          </p>
+                        <p className="mt-1 text-xs capitalize text-red-300">
+                          {finding.severity} · {finding.category}
+                        </p>
 
-                          {finding.explanation && (
-                            <p className="mt-2 text-sm text-slate-400">
-                              {finding.explanation}
-                            </p>
-                          )}
-                        </li>
-                      )
-                    )}
+                        {finding.explanation && (
+                          <p className="mt-2 text-sm text-slate-400">
+                            {finding.explanation}
+                          </p>
+                        )}
+                      </li>
+                    ))}
                   </ul>
                 )}
               </div>
 
+              {/* Resolved Findings */}
               <div className="rounded-xl border border-green-900 bg-slate-900 p-6">
                 <h2 className="mb-2 text-xl font-semibold text-green-400">
                   Resolved Findings
@@ -492,28 +488,24 @@ function Comparison() {
                   </p>
                 ) : (
                   <ul className="space-y-3">
-                    {comparison.findings.resolved_findings.map(
-                      (finding, index) => (
-                        <li
-                          key={getFindingKey(finding, index)}
-                          className="rounded-lg bg-slate-800 p-3"
-                        >
-                          <p className="font-medium">
-                            {finding.issue}
-                          </p>
+                    {comparison.findings.resolved_findings.map((finding, index) => (
+                      <li
+                        key={getFindingKey(finding, index)}
+                        className="rounded-lg bg-slate-800 p-3"
+                      >
+                        <p className="font-medium">{finding.issue}</p>
 
-                          <p className="mt-1 text-xs capitalize text-green-300">
-                            {finding.severity} · {finding.category}
-                          </p>
+                        <p className="mt-1 text-xs capitalize text-green-300">
+                          {finding.severity} · {finding.category}
+                        </p>
 
-                          {finding.explanation && (
-                            <p className="mt-2 text-sm text-slate-400">
-                              {finding.explanation}
-                            </p>
-                          )}
-                        </li>
-                      )
-                    )}
+                        {finding.explanation && (
+                          <p className="mt-2 text-sm text-slate-400">
+                            {finding.explanation}
+                          </p>
+                        )}
+                      </li>
+                    ))}
                   </ul>
                 )}
               </div>
