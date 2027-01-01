@@ -8,34 +8,29 @@ import {
 
 const ThemeContext = createContext(null);
 
-function getSavedTheme() {
-  try {
-    const savedTheme = localStorage.getItem("theme");
-
-    if (savedTheme === "light" || savedTheme === "dark") {
-      return savedTheme;
-    }
-  } catch {
-    // Use default theme if localStorage is unavailable.
-  }
-
-  return "dark";
-}
-
 export function ThemeProvider({ children }) {
-  const [theme, setTheme] = useState(getSavedTheme);
+  const [theme, setTheme] = useState(() => {
+    try {
+      const savedTheme = localStorage.getItem("theme");
 
-  // Apply selected theme and persist it.
+      if (savedTheme === "light" || savedTheme === "dark") {
+        return savedTheme;
+      }
+
+      return "dark";
+    } catch {
+      return "dark";
+    }
+  });
+
   useEffect(() => {
-    const root = document.documentElement;
-
-    root.setAttribute("data-theme", theme);
-    root.style.colorScheme = theme;
+    document.documentElement.setAttribute("data-theme", theme);
+    document.documentElement.style.colorScheme = theme;
 
     try {
       localStorage.setItem("theme", theme);
     } catch {
-      // Theme remains active for the current session.
+      // Keep the selected theme for the current session.
     }
   }, [theme]);
 
@@ -46,13 +41,7 @@ export function ThemeProvider({ children }) {
   };
 
   return (
-    <ThemeContext.Provider
-      value={{
-        theme,
-        toggleTheme,
-        setTheme,
-      }}
-    >
+    <ThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>
       {children}
     </ThemeContext.Provider>
   );
@@ -63,9 +52,7 @@ export function useTheme() {
   const context = useContext(ThemeContext);
 
   if (!context) {
-    throw new Error(
-      "useTheme must be used inside ThemeProvider"
-    );
+    throw new Error("useTheme must be used inside ThemeProvider");
   }
 
   return context;
