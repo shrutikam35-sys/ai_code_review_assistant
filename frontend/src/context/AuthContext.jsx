@@ -25,13 +25,9 @@ export function AuthProvider({ children }) {
 
       try {
         const response = await api.get("/auth/me");
-
         setUser(response.data.user || null);
       } catch (error) {
-        console.error(
-          "Unable to restore user session:",
-          error
-        );
+        console.error("Unable to restore user session:", error);
 
         localStorage.removeItem("access_token");
         setUser(null);
@@ -55,13 +51,10 @@ export function AuthProvider({ children }) {
       const token = response.data.access_token;
 
       if (!token) {
-        throw new Error(
-          "Login token was not received."
-        );
+        throw new Error("Login token was not received.");
       }
 
       localStorage.setItem("access_token", token);
-
       setUser(response.data.user || null);
 
       return response.data;
@@ -72,9 +65,7 @@ export function AuthProvider({ children }) {
 
   const loginWithOAuthToken = async (token) => {
     if (!token) {
-      throw new Error(
-        "Authentication token is missing."
-      );
+      throw new Error("Authentication token is missing.");
     }
 
     setLoading(true);
@@ -99,8 +90,16 @@ export function AuthProvider({ children }) {
 
   const logout = async () => {
     try {
+      // Ask the backend to revoke the current token.
       await api.post("/auth/logout");
+    } catch (error) {
+      // Local logout should still work if the backend is unavailable.
+      console.warn(
+        "Backend logout request failed. Clearing local session.",
+        error
+      );
     } finally {
+      // Always clear the local session.
       localStorage.removeItem("access_token");
       setUser(null);
     }
