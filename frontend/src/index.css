@@ -17,6 +17,8 @@ body {
   margin: 0;
   min-height: 100vh;
   font-family: Arial, sans-serif;
+  background: var(--app-bg);
+  color: var(--text-primary);
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 
@@ -25,7 +27,7 @@ body {
 }
 
 /* =====================================
-   THEME VARIABLES
+   DARK THEME
 ===================================== */
 
 [data-theme="dark"] {
@@ -34,12 +36,19 @@ body {
   --app-bg: #020617;
   --surface: #0f172a;
   --surface-secondary: #1e293b;
+
   --text-primary: #f8fafc;
   --text-secondary: #cbd5e1;
   --text-muted: #94a3b8;
+
   --border-color: #334155;
   --input-bg: #1e293b;
+  --placeholder-color: #94a3b8;
 }
+
+/* =====================================
+   LIGHT THEME
+===================================== */
 
 [data-theme="light"] {
   color-scheme: light;
@@ -47,153 +56,254 @@ body {
   --app-bg: #f8fafc;
   --surface: #ffffff;
   --surface-secondary: #f1f5f9;
+
   --text-primary: #0f172a;
   --text-secondary: #334155;
   --text-muted: #64748b;
-  --border-color: #e2e8f0;
+
+  --border-color: #cbd5e1;
   --input-bg: #ffffff;
+  --placeholder-color: #64748b;
 }
 
 /* =====================================
-   BODY THEMES
+   GLOBAL TEXT VISIBILITY
 ===================================== */
 
-[data-theme="dark"] body {
-  background: var(--app-bg);
+body {
   color: var(--text-primary);
 }
 
-[data-theme="light"] body {
-  background: var(--app-bg);
+[data-theme="light"] :is(
+  h1, h2, h3, h4, h5, h6
+) {
   color: var(--text-primary);
+}
+
+[data-theme="light"] :is(
+  p, label, li, td, th
+) {
+  color: var(--text-secondary);
+}
+
+/* Light theme Tailwind text classes */
+[data-theme="light"] :is(
+  .text-white,
+  .text-slate-50,
+  .text-slate-100,
+  .text-slate-200,
+  .text-slate-300,
+  .text-gray-100,
+  .text-gray-200,
+  .text-zinc-100,
+  .text-zinc-200
+) {
+  color: var(--text-primary) !important;
+}
+
+[data-theme="light"] :is(
+  .text-slate-400,
+  .text-slate-500,
+  .text-slate-600,
+  .text-slate-700,
+  .text-slate-800,
+  .text-slate-900,
+  .text-gray-300,
+  .text-gray-400,
+  .text-gray-500,
+  .text-gray-600,
+  .text-gray-700,
+  .text-gray-800,
+  .text-gray-900,
+  .text-zinc-300,
+  .text-zinc-400,
+  .text-zinc-500,
+  .text-zinc-600
+) {
+  color: var(--text-secondary) !important;
+}
+
+/* Preserve white text on colored action buttons */
+[data-theme="light"] :is(
+  button,
+  a,
+  [role="button"]
+):is(
+  .bg-blue-500,
+  .bg-blue-600,
+  .bg-blue-700,
+  .bg-indigo-500,
+  .bg-indigo-600,
+  .bg-purple-500,
+  .bg-purple-600,
+  .bg-violet-500,
+  .bg-violet-600,
+  .bg-emerald-500,
+  .bg-emerald-600,
+  .bg-green-500,
+  .bg-green-600,
+  .bg-red-500,
+  .bg-red-600
+).text-white {
+  color: #ffffff !important;
 }
 
 /* =====================================
    LIGHT THEME BACKGROUNDS
 ===================================== */
 
-[data-theme="light"] .bg-slate-950,
-[data-theme="light"] .bg-gray-950 {
-  background-color: #f8fafc !important;
+[data-theme="light"] :is(
+  .bg-slate-950,
+  .bg-gray-950,
+  .bg-slate-900,
+  .bg-gray-900,
+  .bg-zinc-950,
+  .bg-zinc-900
+) {
+  background-color: var(--app-bg) !important;
 }
 
-[data-theme="light"] .bg-slate-900,
-[data-theme="light"] .bg-gray-900 {
-  background-color: #ffffff !important;
+[data-theme="light"] :is(
+  .bg-slate-800,
+  .bg-gray-800,
+  .bg-zinc-800
+) {
+  background-color: var(--surface) !important;
 }
 
-[data-theme="light"] .bg-slate-800,
-[data-theme="light"] .bg-gray-800 {
-  background-color: #f1f5f9 !important;
-}
-
-[data-theme="light"] .bg-slate-700,
-[data-theme="light"] .bg-gray-700,
-[data-theme="light"] .bg-slate-600,
-[data-theme="light"] .bg-gray-600 {
-  background-color: #e2e8f0 !important;
-}
-
-/* =====================================
-   LIGHT THEME TEXT
-   Do not globally override text-white.
-===================================== */
-
-[data-theme="light"] .text-slate-50,
-[data-theme="light"] .text-slate-100,
-[data-theme="light"] .text-slate-200,
-[data-theme="light"] .text-gray-100,
-[data-theme="light"] .text-gray-200 {
-  color: #0f172a !important;
-}
-
-[data-theme="light"] .text-slate-300,
-[data-theme="light"] .text-slate-400,
-[data-theme="light"] .text-slate-500,
-[data-theme="light"] .text-slate-600,
-[data-theme="light"] .text-gray-300,
-[data-theme="light"] .text-gray-400,
-[data-theme="light"] .text-gray-500 {
-  color: #475569 !important;
+[data-theme="light"] :is(
+  .bg-slate-700,
+  .bg-gray-700,
+  .bg-slate-600,
+  .bg-gray-600,
+  .bg-zinc-700,
+  .bg-zinc-600
+) {
+  background-color: var(--surface-secondary) !important;
 }
 
 /* =====================================
    LIGHT THEME BORDERS
 ===================================== */
 
-[data-theme="light"] .border-slate-700,
-[data-theme="light"] .border-slate-800,
-[data-theme="light"] .border-slate-600,
-[data-theme="light"] .border-gray-700,
-[data-theme="light"] .border-gray-800 {
-  border-color: #e2e8f0 !important;
+[data-theme="light"] :is(
+  .border-slate-700,
+  .border-slate-800,
+  .border-slate-600,
+  .border-gray-700,
+  .border-gray-800,
+  .border-gray-600,
+  .border-zinc-700,
+  .border-zinc-800
+) {
+  border-color: var(--border-color) !important;
 }
 
 /* =====================================
    LIGHT THEME GRADIENTS
 ===================================== */
 
-[data-theme="light"] .from-slate-950,
-[data-theme="light"] .from-slate-900,
-[data-theme="light"] .from-gray-950,
-[data-theme="light"] .from-gray-900 {
+[data-theme="light"] :is(
+  .from-slate-950,
+  .from-slate-900,
+  .from-gray-950,
+  .from-gray-900
+) {
   --tw-gradient-from: #ffffff;
   --tw-gradient-to: rgb(255 255 255 / 0);
 }
 
-[data-theme="light"] .via-slate-950,
-[data-theme="light"] .via-slate-900,
-[data-theme="light"] .via-gray-950,
-[data-theme="light"] .via-gray-900 {
+[data-theme="light"] :is(
+  .via-slate-950,
+  .via-slate-900,
+  .via-gray-950,
+  .via-gray-900
+) {
   --tw-gradient-via: #f1f5f9;
 }
 
-[data-theme="light"] .to-slate-950,
-[data-theme="light"] .to-slate-900,
-[data-theme="light"] .to-gray-950,
-[data-theme="light"] .to-gray-900 {
+[data-theme="light"] :is(
+  .to-slate-950,
+  .to-slate-900,
+  .to-gray-950,
+  .to-gray-900
+) {
   --tw-gradient-to: #ffffff;
 }
 
 /* =====================================
-   FORM ELEMENTS
+   INPUTS AND FORMS
 ===================================== */
-
-[data-theme="light"] input,
-[data-theme="light"] textarea,
-[data-theme="light"] select {
-  background-color: #ffffff;
-  color: #0f172a;
-  border-color: #cbd5e1;
-}
-
-[data-theme="light"] input::placeholder,
-[data-theme="light"] textarea::placeholder {
-  color: #64748b;
-}
-
-[data-theme="dark"] input,
-[data-theme="dark"] textarea,
-[data-theme="dark"] select {
-  background-color: var(--input-bg);
-  color: var(--text-primary);
-  border-color: var(--border-color);
-}
 
 input,
 textarea,
 select {
   max-width: 100%;
+  font: inherit;
+}
+
+[data-theme="light"] :is(
+  input,
+  textarea,
+  select
+) {
+  background-color: var(--input-bg);
+  color: var(--text-primary);
+  border-color: var(--border-color);
+}
+
+[data-theme="light"] :is(
+  input,
+  textarea
+)::placeholder {
+  color: var(--placeholder-color);
+  opacity: 1;
+}
+
+[data-theme="dark"] :is(
+  input,
+  textarea,
+  select
+) {
+  background-color: var(--input-bg);
+  color: var(--text-primary);
+  border-color: var(--border-color);
+}
+
+[data-theme="dark"] :is(
+  input,
+  textarea
+)::placeholder {
+  color: var(--placeholder-color);
+}
+
+/* =====================================
+   TABLES
+===================================== */
+
+[data-theme="light"] table {
+  color: var(--text-primary);
+}
+
+[data-theme="light"] th {
+  color: var(--text-primary);
+}
+
+[data-theme="light"] td {
+  color: var(--text-secondary);
 }
 
 /* =====================================
    SHADOWS
 ===================================== */
 
-[data-theme="light"] .shadow,
-[data-theme="light"] .shadow-md,
-[data-theme="light"] .shadow-lg,
-[data-theme="light"] .shadow-xl {
+[data-theme="light"] :is(
+  .shadow,
+  .shadow-sm,
+  .shadow-md,
+  .shadow-lg,
+  .shadow-xl
+) {
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
 }
 
@@ -219,4 +329,26 @@ textarea:focus-visible,
 select:focus-visible {
   outline: 2px solid #3b82f6;
   outline-offset: 3px;
+}
+
+/* =====================================
+   THEME TRANSITIONS
+===================================== */
+
+body,
+main,
+section,
+article,
+aside,
+nav,
+header,
+footer,
+button,
+input,
+textarea,
+select {
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease,
+    border-color 0.25s ease;
 }

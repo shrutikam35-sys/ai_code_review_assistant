@@ -8,28 +8,34 @@ import {
 
 const ThemeContext = createContext(null);
 
-export function ThemeProvider({ children }) {
-  const [theme, setTheme] = useState(() => {
-    try {
-      const savedTheme = localStorage.getItem("theme");
+function getSavedTheme() {
+  try {
+    const savedTheme = localStorage.getItem("theme");
 
-      return savedTheme === "light" || savedTheme === "dark"
-        ? savedTheme
-        : "dark";
-    } catch {
-      return "dark";
+    if (savedTheme === "light" || savedTheme === "dark") {
+      return savedTheme;
     }
-  });
+  } catch {
+    // Use default theme if localStorage is unavailable.
+  }
 
+  return "dark";
+}
+
+export function ThemeProvider({ children }) {
+  const [theme, setTheme] = useState(getSavedTheme);
+
+  // Apply selected theme and persist it.
   useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
+    const root = document.documentElement;
 
-    document.documentElement.style.colorScheme = theme;
+    root.setAttribute("data-theme", theme);
+    root.style.colorScheme = theme;
 
     try {
       localStorage.setItem("theme", theme);
     } catch {
-      // Continue using the selected theme for this session.
+      // Theme remains active for the current session.
     }
   }, [theme]);
 

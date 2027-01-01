@@ -1,6 +1,8 @@
+
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Editor from "@monaco-editor/react";
+import { ArrowLeft } from "lucide-react";
 import api from "../services/api";
 
 function Review() {
@@ -66,6 +68,16 @@ function Review() {
   return (
     <div className="min-h-screen bg-slate-950 p-6 text-white">
       <div className="mx-auto max-w-6xl">
+
+        {/* Back to Dashboard */}
+        <button
+          type="button"
+          onClick={() => navigate("/dashboard")}
+          className="mb-6 inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-medium text-slate-200 transition hover:border-blue-500 hover:bg-slate-800 hover:text-white"
+        >
+          <ArrowLeft size={18} />
+          Back to Dashboard
+        </button>
 
         <h1 className="text-3xl font-bold">
           New Code Review
